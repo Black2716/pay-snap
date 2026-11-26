@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    自适应图标前景层。
+
+    指向各密度目录下的位图（由设计稿裁剪生成，内容占画布 68% 以落在安全区内）。
+    早期版本这里指向 @drawable/ic_brand（整张品牌图），
+    后果是：图标被整幅拉伸、边缘被系统圆形/圆角遮罩裁掉，指纹只剩一半。
+-->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:gravity="fill"
+    android:src="@mipmap/ic_launcher_foreground" />
