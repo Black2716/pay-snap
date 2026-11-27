@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">PaySnap</string>
     <string name="notification_service_label">PaySnap 通知记账</string>
+    <string name="accessibility_label">PaySnap 即时确认</string>
+    <string name="accessibility_summary">在任意界面弹出记账确认卡片</string>
+    <string name="accessibility_desc">仅用于在两笔支付后短暂显示一张确认卡片。不读取屏幕内容，不记录你打开过什么应用。</string>
 </resources>

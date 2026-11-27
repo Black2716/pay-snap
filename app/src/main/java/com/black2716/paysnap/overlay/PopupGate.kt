@@ -74,8 +74,18 @@ object PopupGate {
      * 因为「用户以为记上了、实际没有」比「多一条通知」严重得多。
      */
     fun presentation(canShowOverlay: Boolean, foregroundAllowed: Boolean): Presentation = when {
+        // 权限查询为 false 时**不要**尝试悬浮窗。
+        //
+        // 这里走了个来回，值得记下来：
+        // 1.0.5 之前是 canShowOverlay && foregroundAllowed -> OVERLAY；
+        // 1.0.6 改成只要前台服务起来就尝试，理由是查询在后台会瞬时误报。
+        // 但 2026-11-27 19:41 的真机链路追踪给出了反证：
+        //   presentation=OVERLAY fg=true overlayPerm=false
+        // 之后再无任何记录 —— 没有「悬浮窗显示」，也没有「悬浮窗失败」。
+        // 说明 MIUI 在没给「后台弹出界面」时既不抛 SecurityException、
+        // 也不让它附着，addView 静默失败，靠异常兜底根本抓不到。
+        // 结论：查询为 false 就必须走通知，尝试悬浮窗只会丢一次提醒。
         canShowOverlay && foregroundAllowed -> Presentation.OVERLAY
-        // 缺权限 或 前台服务被拒：都退到普通通知
         else -> Presentation.NOTIFICATION
     }
 }

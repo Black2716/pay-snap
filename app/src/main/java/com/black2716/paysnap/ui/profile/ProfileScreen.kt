@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.UploadFile
@@ -91,6 +92,7 @@ import com.black2716.paysnap.ui.changelog.Changelog
 import com.black2716.paysnap.ui.components.AppCard
 import com.black2716.paysnap.ui.components.GroupTitle
 import com.black2716.paysnap.overlay.InstantPopupService
+import com.black2716.paysnap.overlay.PopupAccessibilityService
 import com.black2716.paysnap.overlay.OverlayPermissionHelper
 import com.black2716.paysnap.util.KeepAliveHelper
 import com.black2716.paysnap.ui.components.SettingsRow
@@ -126,6 +128,13 @@ fun ProfileScreen(
     }
     var smsEnabled by remember { mutableStateOf(viewModel.isSmsAccessEnabled(context)) }
     var popupEnabled by remember { mutableStateOf(viewModel.isPopupEnabled()) }
+    // 无障碍通道是否可用。它不需要悬浮窗授权，是国产 ROM 上更稳的那条路。
+    var accessibilityOn by remember { mutableStateOf(PopupAccessibilityService.isConnected()) }
+    // 设置里开着、但服务没连上（MIUI 强停或覆盖安装后会这样）是截然不同的状态，
+    // 必须分开显示，否则用户看到「已开启」却始终不弹。
+    var accessibilityInSettings by remember {
+        mutableStateOf(PopupAccessibilityService.isEnabledInSettings(context))
+    }
     var batteryOk by remember { mutableStateOf(KeepAliveHelper.isIgnoringBatteryOptimizations(context)) }
     var notifOk by remember { mutableStateOf(viewModel.areNotificationsEnabled(context)) }
     val notifLauncher = rememberLauncherForActivityResult(
@@ -141,6 +150,8 @@ fun ProfileScreen(
                 notificationEnabled = viewModel.isNotificationAccessEnabled(context)
                 smsEnabled = viewModel.isSmsAccessEnabled(context)
                 popupEnabled = viewModel.isPopupEnabled()
+                accessibilityOn = PopupAccessibilityService.isConnected()
+                accessibilityInSettings = PopupAccessibilityService.isEnabledInSettings(context)
                 batteryOk = KeepAliveHelper.isIgnoringBatteryOptimizations(context)
                 notifOk = viewModel.areNotificationsEnabled(context)
             }
@@ -286,6 +297,28 @@ fun ProfileScreen(
                                 if (!started) {
                                     viewModel.showMessage("测试失败：系统拒绝了悬浮窗服务，请检查通知权限后重试")
                                 }
+                            }
+                        }
+                    )
+                    Divider()
+                    SettingsRow(
+                        icon = Icons.Rounded.Settings,
+                        title = "无障碍悬浮窗（国产 ROM 更稳）",
+                        value = when {
+                            accessibilityOn -> "已开启"
+                            accessibilityInSettings -> "已开启但未连接 · 点此重开"
+                            else -> "去开启"
+                        },
+                        tint = AmberDeep,
+                        onClick = {
+                            // 无障碍服务只能由用户自己去系统设置打开，应用无权代开。
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }.onFailure {
+                                viewModel.showMessage("打不开无障碍设置，请到 系统设置 → 无障碍 里找 PaySnap")
                             }
                         }
                     )

@@ -1,11 +1,11 @@
 {
-  "version": "1.0.3",
-  "notes": "更名为 PaySnap；采用正式签名；修复通知重复投递导致的重复入账；修复悬浮窗因通知权限关闭而无法显示；新增链路追踪自助诊断页。",
-  "apk": "https://github.com/Black2716/pay-snap/releases/download/v1.0.3/pay-snap-v1.0.3.apk",
+  "version": "1.0.10",
+  "notes": "新增无障碍悬浮窗通道：国产 ROM 上不再受「后台弹出界面」限制；悬浮窗挂载失败 2.5 秒内自动退回通知；设置页可直接跳转无障碍服务开关。",
+  "apk": "https://github.com/Black2716/pay-snap/releases/download/v1.0.10/pay-snap-v1.0.10.apk",
   "mirrors": [
-    "https://gh-proxy.com/https://github.com/Black2716/pay-snap/releases/download/v1.0.3/pay-snap-v1.0.3.apk",
-    "https://ghfast.top/https://github.com/Black2716/pay-snap/releases/download/v1.0.3/pay-snap-v1.0.3.apk",
-    "https://github.moeyy.xyz/https://github.com/Black2716/pay-snap/releases/download/v1.0.3/pay-snap-v1.0.3.apk"
+    "https://gh-proxy.com/https://github.com/Black2716/pay-snap/releases/download/v1.0.10/pay-snap-v1.0.10.apk",
+    "https://ghfast.top/https://github.com/Black2716/pay-snap/releases/download/v1.0.10/pay-snap-v1.0.10.apk",
+    "https://github.moeyy.xyz/https://github.com/Black2716/pay-snap/releases/download/v1.0.10/pay-snap-v1.0.10.apk"
   ],
-  "sha256": "733e37be4aa32f74f995e08c509aea32e2fbc55ace700daf921d6e8c206dda73"
+  "sha256": "1b62e8daf34c902926fe9a874755d23c8333c67340b94f38a28c8d5fa31703a0"
 }

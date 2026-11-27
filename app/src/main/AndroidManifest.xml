@@ -59,6 +59,29 @@
             </intent-filter>
         </activity>
 
+        <!--
+            无障碍托管的即时确认窗口。
+
+            为什么需要它：国产 ROM 上 SYSTEM_ALERT_WINDOW 会被系统在后台
+            瞬时拒绝，而 TYPE_APPLICATION_OVERLAY 被拒时既不抛异常也不附着，
+            代码完全无从感知。无障碍窗口（TYPE_ACCESSIBILITY_OVERLAY）
+            由无障碍框架托管，不需要那个授权，稳定性明显更好。
+            代价是用户要手动开启一次，所以它只是**优先路径**，
+            没开时自动退回前台服务 + 通知。
+        -->
+        <service
+            android:name=".overlay.PopupAccessibilityService"
+            android:exported="false"
+            android:label="@string/accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/popup_accessibility" />
+        </service>
+
         <service
             android:name=".notify.PayNotificationListener"
             android:exported="true"

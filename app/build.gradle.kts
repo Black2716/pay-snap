@@ -33,8 +33,8 @@ android {
         applicationId = "com.black2716.paysnap"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 11
+        versionName = "1.0.10"
         resourceConfigurations += listOf("zh", "en")
     }
 

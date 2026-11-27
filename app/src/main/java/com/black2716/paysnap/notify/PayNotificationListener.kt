@@ -100,8 +100,8 @@ class PayNotificationListener : NotificationListenerService() {
                             rawText = text,
                             time = sbn.postTime.takeIf { it > 0 } ?: System.currentTimeMillis(),
                             sourcePackage = sbn.packageName,
-                            // 系统重复投递同一通知时，这三元组完全相同 → 指纹相同 → 幂等
-                            sourceKey = noticeFingerprint(sbn, title, text)
+                            // 金额 + 时间 都相同才判同一笔（此分支金额未知，用 0 占位）
+                            sourceKey = noticeFingerprint(sbn, 0L, sbn.postTime)
                         )
                         val newId = app.container.repository.ingestUnparsed(
                             incoming,
@@ -171,7 +171,7 @@ class PayNotificationListener : NotificationListenerService() {
                     rawText = captured.text,
                     time = sbn.postTime.takeIf { it > 0 } ?: System.currentTimeMillis(),
                     sourcePackage = sbn.packageName,
-                    sourceKey = noticeFingerprint(sbn, title, text)
+                    sourceKey = noticeFingerprint(sbn, captured.amountCents, sbn.postTime)
                 )
                 val outcome = app.container.repository.ingest(incoming)
                 app.container.trace.record(
@@ -191,20 +191,25 @@ class PayNotificationListener : NotificationListenerService() {
         NotificationSourceRouter.accountTypeFor(pkg, selfPackage)
 
     /**
-     * 通知内容指纹。
+     * 通知幂等指纹：包名 + 金额 + 交易时间。
      *
-     * 不能用 (包名 + 通知 id + postTime)：系统重复投递同一条通知时 postTime 会变，
-     * 指纹跟着变，去重就失效了（实测确实如此）。
-     * 改用「包名 + 标题 + 正文」的内容哈希 —— 重复投递的内容一定相同。
+     * 演进过程（两次都踩了坑）：
+     * 1. 最初用 (包名 + 通知 id + postTime)：重投时 postTime 会变，去重失效 -> 多记。
+     * 2. 改成内容哈希：重投挡住了，但内容相同的两笔真实交易互撞 ——
+     *    实测连续两笔 0.01 元微信支付，第二笔被判重复丢弃 -> 漏记。
      *
-     * 同一条通知的内容在短时间内不会变化，因此这是稳定的幂等键。
+     * 现在的判据：金额与时间都相同才算同一笔。
+     * - 金额不同 -> 两笔；
+     * - 时间不同（按秒）-> 两笔；
+     * - 两者都相同 -> 同一条通知的重复投递。
+     *
+     * 宁可多记也不漏记。
      */
-    private fun noticeFingerprint(sbn: StatusBarNotification, title: String, text: String): String {
-        val raw = sbn.packageName + "" + title.trim() + "" + text.trim()
-        val digest = java.security.MessageDigest.getInstance("SHA-1")
-            .digest(raw.toByteArray())
-        return digest.joinToString("") { "%02x".format(it) }
-    }
+    private fun noticeFingerprint(
+        sbn: StatusBarNotification,
+        amountCents: Long,
+        postTime: Long
+    ): String = sbn.packageName + "|" + amountCents + "|" + (postTime / 1000L)
 
     companion object {
         const val WECHAT_PACKAGE = NotificationSourceRouter.WECHAT_PACKAGE

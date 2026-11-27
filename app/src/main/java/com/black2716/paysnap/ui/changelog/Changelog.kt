@@ -23,6 +23,15 @@ object Changelog {
 
     val entries = listOf(
         ChangelogEntry(
+            version = "1.0.9",
+            date = "2026-11-27",
+            changes = listOf(
+                "新增「无障碍悬浮窗」通道：国产 ROM 上不再受「后台弹出界面」限制",
+                "悬浮窗挂载失败时 2.5 秒内自动退回通知，不再静默无反应",
+                "设置页可直接跳转无障碍服务开关"
+            )
+        ),
+        ChangelogEntry(
             version = "1.0.1",
             date = "2026-11-01",
             changes = listOf(

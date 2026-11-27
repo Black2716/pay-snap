@@ -82,12 +82,35 @@ class InstantPopupService : Service() {
         private const val AUTO_DISMISS_MS = 20_000L
 
         /**
+         * 窗口附着超时。
+         *
+         * 正常情况 addView 后一两帧就附着；超过这个时间还没附着，
+         * 基本可以判定被系统丢了（最常见是「后台弹出界面」没允许）。
+         * 2.5 秒是给慢机型留的余量，又不至于让用户等太久才见到通知。
+         */
+        private const val ATTACH_TIMEOUT_MS = 2_500L
+
+        /**
          * 触发一次「测试悬浮窗」，用于用户自查权限与显示是否正常。
          *
          * 没有这个入口时，用户只能等一笔真实支付才能验证，一旦不弹也无从判断
          * 是权限、开关还是别的原因。测试用固定金额，不写库。
          */
         fun startTest(context: Context): Boolean {
+            // 测试入口也必须先试无障碍那条路，否则「能测通」和「真能用」是两回事：
+            // 用户开的是无障碍，测的却是前台服务，测过了也不代表支付时能弹。
+            val viaAccessibility = PopupAccessibilityService.instance?.showPopup(
+                TEST_TXN_ID,
+                TEST_AMOUNT_CENTS,
+                "EXPENSE",
+                "测试商户",
+                "测试账户"
+            ) == true
+            if (viaAccessibility) {
+                android.util.Log.i("PopupAccessibility", "test popup shown")
+                return true
+            }
+            android.util.Log.i("PopupAccessibility", "test fallback to foreground service, instance=" + PopupAccessibilityService.instance)
             val intent = Intent(context, InstantPopupService::class.java).apply {
                 putExtra(EXTRA_TXN_ID, TEST_TXN_ID)
                 // 用一个像真金额的数字，用户才能判断「金额显示是否正常」；
@@ -115,6 +138,13 @@ class InstantPopupService : Service() {
             runCatching { context.startForegroundService(intent) }
                 .onFailure { error ->
                     android.util.Log.e("InstantPopupService", "cannot start overlay service", error)
+                    // 必须写进链路追踪：只打 logcat 的话，日志一被轮转，
+                    // 用户和排查者都看不到失败原因 —— 之前就是这样白猜了两轮。
+                    (context.applicationContext as? PaysnapApp)?.container?.trace?.record(
+                        com.black2716.paysnap.notify.TraceStage.POPUP_FAILED,
+                        "startForegroundService 被拒：" +
+                            (error::class.simpleName ?: "未知") + " " + (error.message ?: "")
+                    )
                 }
                 .isSuccess
 
@@ -144,6 +174,18 @@ class InstantPopupService : Service() {
             counterparty: String,
             accountName: String
         ): Boolean {
+            // 优先走无障碍托管的窗口：它不需要 SYSTEM_ALERT_WINDOW，
+            // 不受 MIUI「后台弹出界面」那条限制，是最稳的一条路。
+            // 没开无障碍时才会落到下面的前台服务路径。
+            val accessibility = PopupAccessibilityService.instance
+            if (accessibility == null) {
+                android.util.Log.i("PopupAccessibility", "not connected, falling back txn=$txnId")
+            } else if (accessibility.showPopup(txnId, amountCents, kindName, counterparty, accountName)) {
+                return true
+            } else {
+                android.util.Log.w("PopupAccessibility", "showPopup declined txn=$txnId, falling back")
+            }
+
             val intent = Intent(context, InstantPopupService::class.java).apply {
                 putExtra(EXTRA_TXN_ID, txnId)
                 putExtra(EXTRA_AMOUNT, amountCents)
@@ -170,6 +212,10 @@ class InstantPopupService : Service() {
 
     private var windowManager: WindowManager? = null
     private var composeView: android.view.View? = null
+
+    /** 窗口是否真的挂上了（MIUI 会静默丢弃，不抛异常，只能主动确认）。 */
+    @Volatile
+    private var overlayConfirmed = false
     private var overlayOwner: OverlayLifecycleOwner? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var dismissJob: Job? = null
@@ -178,6 +224,12 @@ class InstantPopupService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val txnId = intent?.getLongExtra(EXTRA_TXN_ID, -1L) ?: -1L
+        // 服务入口埋点：有了它才能区分「服务没启动」和「启动了但窗口没画」。
+        // 之前缺这条，导致链路追踪停在「启动服务」，无法判断卡在哪。
+        (applicationContext as? PaysnapApp)?.container?.trace?.record(
+            com.black2716.paysnap.notify.TraceStage.POPUP_START,
+            "onStartCommand txn=" + txnId
+        )
         val amount = intent?.getLongExtra(EXTRA_AMOUNT, 0L) ?: 0L
         val kind = intent?.getStringExtra(EXTRA_KIND).orEmpty()
         val counterparty = intent?.getStringExtra(EXTRA_COUNTERPARTY).orEmpty()
@@ -222,8 +274,44 @@ class InstantPopupService : Service() {
             )
         }
 
-        when (PopupGate.presentation(canShowOverlay = canDrawOverlaysNow(), foregroundAllowed = foregroundReady)) {
-            PopupGate.Presentation.OVERLAY -> showOverlay(txnId, amount, kind, counterparty, account)
+        val presentation = PopupGate.presentation(
+            canShowOverlay = canDrawOverlaysNow(),
+            foregroundAllowed = foregroundReady
+        )
+        (applicationContext as? PaysnapApp)?.container?.trace?.record(
+            com.black2716.paysnap.notify.TraceStage.POPUP_GATE,
+            "presentation=" + presentation + " fg=" + foregroundReady +
+                " overlayPerm=" + canDrawOverlaysNow()
+        )
+        when (presentation) {
+            PopupGate.Presentation.OVERLAY -> {
+                // showOverlay 里 addView 的失败有自己的回调，但**进入 addView 之前**的异常
+                // （ComposeView 构造、owner.start、参数构造）会直接冒出去，
+                // 结果是链路追踪停在「启动服务」，既没成功也没失败记录 ——
+                // 实测 19:30:37 那次就是这样：presentation=OVERLAY，之后什么都没有。
+                // 这里兜住同步异常，保证无论卡在哪，用户至少收到一条通知。
+                val begun = runCatching {
+                    showOverlay(txnId, amount, kind, counterparty, account)
+                }.onFailure { error ->
+                    (applicationContext as? PaysnapApp)?.container?.trace?.record(
+                        com.black2716.paysnap.notify.TraceStage.OVERLAY_FAILED,
+                        "showOverlay 抛出 " + (error::class.simpleName ?: "") +
+                            ": " + (error.message ?: "")
+                    )
+                    runCatching {
+                        InstantPopupFallback.notify(
+                            context = this,
+                            txnId = txnId,
+                            amountCents = amount,
+                            isIncome = kind == "INCOME",
+                            counterparty = counterparty,
+                            accountName = account
+                        )
+                    }
+                    stopSelf()
+                }.isSuccess
+                if (!begun) android.util.Log.e("InstantPopupService", "showOverlay threw txn=" + txnId)
+            }
 
             PopupGate.Presentation.NOTIFICATION -> {
                 android.util.Log.i("InstantPopupService", "falling back to notification txn=$txnId")
@@ -271,6 +359,45 @@ class InstantPopupService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+    }
+
+    /**
+     * 窗口附着看门狗。
+     *
+     * 为什么必须用独立线程：MIUI 不给「后台弹出界面」时，addView 不抛异常、
+     * 也不附着，主线程可能一直卡在等待 system_server 的 IPC 上。
+     * 主线程卡住时 postDelayed 同样不会执行，只有另起线程才可靠。
+     *
+     * 触发后补一条普通通知 —— 宁可多一条通知，也不能让这笔账无声无息。
+     */
+    private fun startAttachWatchdog(
+        txnId: Long,
+        amountCents: Long,
+        kindName: String,
+        counterparty: String,
+        accountName: String
+    ) {
+        Thread {
+            runCatching { Thread.sleep(ATTACH_TIMEOUT_MS) }
+            if (overlayConfirmed) return@Thread
+            android.util.Log.w("InstantPopupService", "overlay not attached txn=" + txnId)
+            (applicationContext as? PaysnapApp)?.container?.trace?.record(
+                com.black2716.paysnap.notify.TraceStage.OVERLAY_FAILED,
+                "txn=" + txnId + " 窗口未附着（系统静默丢弃，多半是「后台弹出界面」未允许）"
+            )
+            runCatching {
+                InstantPopupFallback.notify(
+                    context = this@InstantPopupService,
+                    txnId = txnId,
+                    amountCents = amountCents,
+                    isIncome = kindName == "INCOME",
+                    counterparty = counterparty,
+                    accountName = accountName
+                )
+            }.onFailure { error ->
+                android.util.Log.e("InstantPopupService", "watchdog fallback failed", error)
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     private fun showOverlay(
@@ -376,10 +503,24 @@ class InstantPopupService : Service() {
         // 表现就是「窗口在、尺寸对、屏幕上却空白」。
         owner.start()
 
+        // 看门狗必须在 addView **之前**装好：MIUI 丢弃窗口时 addView 可能
+        // 一直等不到 system_server 的回应，主线程卡死，同线程的兜底永远跑不到。
+        overlayConfirmed = false
+        startAttachWatchdog(txnId, amountCents, kindName, counterparty, accountName)
+
         runCatching { manager.addView(view, params) }
             .onSuccess {
                 composeView = view
                 scheduleAutoDismiss()
+                // addView 返回不代表窗口真的可见，附着力才是判据。
+                view.addOnAttachStateChangeListener(object :
+                    android.view.View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: android.view.View) {
+                        overlayConfirmed = true
+                    }
+
+                    override fun onViewDetachedFromWindow(v: android.view.View) = Unit
+                })
                 // 把 View 的真实测量结果记下来：
                 // 「addView 成功但屏幕没东西」只有靠这些数字才能定位是
                 // 尺寸为 0、还是可见性/层级问题。
@@ -403,8 +544,27 @@ class InstantPopupService : Service() {
                 android.util.Log.e("InstantPopupService", "addView failed txn=${txnId}", it)
                 (applicationContext as? PaysnapApp)?.container?.trace?.record(
                     com.black2716.paysnap.notify.TraceStage.OVERLAY_FAILED,
+                    "addView 失败 txn=" + txnId + " " +
+                        (it::class.simpleName ?: "") + " " + (it.message ?: "")
+                )
+                (applicationContext as? PaysnapApp)?.container?.trace?.record(
+                    com.black2716.paysnap.notify.TraceStage.OVERLAY_FAILED,
                     "txn=$txnId ${it::class.simpleName}: ${it.message}"
                 )
+                // 悬浮窗真的画不出来时必须留一条通知，否则用户完全收不到提醒。
+                // 这条路径以前只有日志，用户侧表现为「什么都没发生」。
+                runCatching {
+                    InstantPopupFallback.notify(
+                        context = this@InstantPopupService,
+                        txnId = txnId,
+                        amountCents = amountCents,
+                        isIncome = kindName == "INCOME",
+                        counterparty = counterparty,
+                        accountName = accountName
+                    )
+                }.onFailure { notifyError ->
+                    android.util.Log.e("InstantPopupService", "fallback notify failed", notifyError)
+                }
                 owner.destroy()
                 stopSelf()
             }

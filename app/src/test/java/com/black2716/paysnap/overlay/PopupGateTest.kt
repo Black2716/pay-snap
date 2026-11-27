@@ -77,7 +77,13 @@ class PopupGateTest {
             "无权限不应阻断提示，否则用户完全收不到任何提醒",
             PopupGate.shouldShow(inserted, enabled = true, canDrawOverlays = false)
         )
-        // 缺权限：退成普通通知，而不是什么都不做
+        // 权限为 false 时必须走通知，不能赌「也许查询误报」。
+        //
+        // 2026-11-27 19:41 的真机链路追踪是反证：
+        //   presentation=OVERLAY fg=true overlayPerm=false
+        // 之后再无任何记录（既没有「悬浮窗显示」，也没有「悬浮窗失败」）。
+        // 说明 MIUI 在没给「后台弹出界面」时既不抛异常、也不让窗口附着，
+        // addView 静默失败 —— 尝试悬浮窗的代价是这条提醒彻底消失。
         assertEquals(
             PopupGate.Presentation.NOTIFICATION,
             PopupGate.presentation(canShowOverlay = false, foregroundAllowed = true)
