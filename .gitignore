@@ -1,0 +1,56 @@
+# Gradle
+.gradle/
+build/
+.gradle-home/
+.kotlin/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+.vscode/
+.fleet/
+*.iml
+*.hprof
+
+# 本地配置
+local.properties
+keystore.properties
+signing.properties
+
+# 签名文件
+*.jks
+*.keystore
+*.p12
+
+# 构建产物
+*.apk
+*.aab
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 日志与临时文件
+*.log
+*.tmp
+*.swp
+
+# 单元测试的 Robolectric 运行时目录（原生库与 android-all 缓存，体积大且可再生）
+.robolectric-home/
+.robolectric-deps/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 本地测试产物
+.shots/
+
+# 本地发布产物
+/dist/
+
+# Robolectric 离线依赖（本地测试用，不进仓库）
+.robolectric-deps/
+
+# 改名前的备份
+.rename-backup/

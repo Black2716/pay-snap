@@ -1,0 +1,50 @@
+/*
+ * PaySnap - 本地记账应用
+ *
+ * 作者: heziming
+ * 原始作者: StarLeaf·Roxy (星河一叶Roxy) — Apache-2.0 要求保留署名
+ * 邮箱: 1426574204@qq.com
+ * 日期: 2026-10-31
+ * 协议: Apache License 2.0
+ *
+ * 文件: NavRoutes.kt
+ * 说明: 导航路由常量
+ */
+
+package com.black2716.paysnap.ui
+
+/**
+ * 路由常量。
+ *
+ * 原来 `"home"` / `"charts"` / `"assets"` / `"profile"` 等字符串同时出现在
+ * PaysnapRoot 的 NavHost、底部栏选中判断和 QianBottomBar 的 tab 定义里，
+ * 任一处拼错都会变成"点了没反应"且编译期无法发现。集中成常量后，
+ * 新增页面只需在这里加一行，IDE 的重命名/跳转也能工作。
+ */
+object NavRoutes {
+    const val HOME = "home"
+    const val CHARTS = "charts"
+    const val ASSETS = "assets"
+    const val PROFILE = "profile"
+    const val BOOKS = "books"
+    const val CATEGORIES = "categories"
+    const val IMPORT = "import"
+    const val INBOX = "inbox"
+    const val CHANGELOG = "changelog"
+
+    /** 未识别通知诊断页，用于排查通知文案变体导致的漏记。 */
+    const val DIAGNOSTICS = "diagnostics"
+
+    /** 记一笔 / 编辑流水：`record?txnId=-1` 表示新增。 */
+    const val RECORD = "record?txnId={txnId}"
+    const val ARG_TXN_ID = "txnId"
+
+    /** 新增流水用的哨兵 id，与导航参数默认值保持一致。 */
+    const val NEW_TXN_ID = -1L
+
+    /** 构造记账页路由；传 `null` 表示新增，传具体 id 表示编辑。 */
+    fun record(txnId: Long? = null): String = "record?txnId=${txnId ?: NEW_TXN_ID}"
+
+    /** 底部导航（根级页面）集合，用于决定是否显示底栏与系统导航栏内边距。 */
+    val ROOT: Set<String> = setOf(HOME, CHARTS, ASSETS, PROFILE)
+}

@@ -1,0 +1,11 @@
+{
+  "version": "1.0.3",
+  "notes": "更名为 PaySnap；采用正式签名；修复通知重复投递导致的重复入账；修复悬浮窗因通知权限关闭而无法显示；新增链路追踪自助诊断页。",
+  "apk": "https://github.com/Black2716/pay-snap/releases/download/v1.0.3/pay-snap-v1.0.3.apk",
+  "mirrors": [
+    "https://gh-proxy.com/https://github.com/Black2716/pay-snap/releases/download/v1.0.3/pay-snap-v1.0.3.apk",
+    "https://ghfast.top/https://github.com/Black2716/pay-snap/releases/download/v1.0.3/pay-snap-v1.0.3.apk",
+    "https://github.moeyy.xyz/https://github.com/Black2716/pay-snap/releases/download/v1.0.3/pay-snap-v1.0.3.apk"
+  ],
+  "sha256": "733e37be4aa32f74f995e08c509aea32e2fbc55ace700daf921d6e8c206dda73"
+}

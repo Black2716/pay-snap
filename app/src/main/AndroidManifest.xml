@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  轻账 - 本地记账应用
+
+  作者: StarLeaf·Roxy (星河一叶Roxy)
+  邮箱: ck_xuv@vip.qq.com
+  日期: 2026-10-31
+  协议: Apache License 2.0
+
+  文件: AndroidManifest.xml
+  说明: 应用清单与通知监听服务声明
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- 短信自动记账：读取银行/支付平台的扣款短信。属于敏感权限，安装后需用户手动授予。 -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+
+    <!--
+        通知权限（Android 13+ 为运行时权限）。
+        悬浮窗依赖前台服务，前台服务必须持有一条常驻通知；
+        没有这个权限时 startForeground 会抛异常，悬浮窗根本不显示。
+        这是「明明开了悬浮窗权限却不弹」的常见原因，必须声明并在运行时申请。
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- 即时确认悬浮窗：记录落库后短暂浮在最上层让用户一键确认。 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 悬浮窗服务必须以前台服务运行，否则 Android 8+ 会立刻回收。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- targetSdk 34 起，前台服务必须在清单里声明类型，否则 startForeground 抛异常。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <application
+        android:name=".PaysnapApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Paysnap">
+
+        <!--
+            launchMode=singleTop：悬浮窗点「改一下」时如果 App 已在栈顶，
+            直接复用实例走 onNewIntent，避免重建 Activity 导致
+            悬浮窗带来的 overlay_edit_txn_id 在重建过程中丢失。
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".notify.PayNotificationListener"
+            android:exported="true"
+            android:label="@string/notification_service_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!--
+            短信入账通道。
+            priority 调高、并声明 BROADCAST_SMS 权限，保证应用被系统回收后仍能收到广播。
+            exported=true 是因为该广播由系统发出，接收方必须对外可见。
+        -->
+        <receiver
+            android:name=".sms.SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+            即时确认悬浮窗。
+            foregroundServiceType 必须是 specialUse，并在下面 property 里说明具体用途 ——
+            这是 Android 14 对「不属于位置/相机/麦克风等标准类别」的前台服务要求的声明方式。
+            exported=false：只由本应用自己启动。
+        -->
+        <service
+            android:name=".overlay.InstantPopupService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="transaction_confirm_overlay" />
+        </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
+</manifest>
