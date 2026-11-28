@@ -51,6 +51,12 @@ object NavRoutes {
     /** 生活模块月度回顾（只读）。 */
     const val LIFE_REVIEW = "life_review"
 
+    /** 生活模块月历视图。 */
+    const val LIFE_CALENDAR = "life_calendar"
+
+    /** 生活模块统计（趋势 / 热力 / 占比）。 */
+    const val LIFE_STATS = "life_stats"
+
     fun lifeDetail(recordId: Long): String = "life_detail?recordId=$recordId"
     fun lifeCreate(templateId: Long): String = "life_create?templateId=$templateId"
 

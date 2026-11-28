@@ -82,6 +82,36 @@ enum class LifeDerivedKind {
 }
 
 /**
+ * 字段的语义角色。
+ *
+ * 为什么需要它：光有类型（TEXT / DATE / BOOLEAN）不够 ——
+ * 主页要回答「这件待办做完了吗」「什么时候到期」「卡片标题显示哪个字段」，
+ * 这些都不能靠字段名硬编码（用户自建模板叫什么都有可能）。
+ *
+ * 把语义显式声明出来，主页看板、滑动完成、逾期判定就都只查角色，
+ * 不需要认识任何具体模板。
+ */
+enum class LifeFieldRole {
+    /** 卡片主标题。 */
+    TITLE,
+
+    /** 完成状态（BOOLEAN）。 */
+    DONE,
+
+    /** 截止 / 目标日期（DATE）。 */
+    DUE,
+
+    /** 进度分母（目标值）。 */
+    TARGET,
+
+    /** 进度分子（当前值）。 */
+    ACTUAL,
+
+    /** 其他普通字段。 */
+    PLAIN
+}
+
+/**
  * 单个字段的定义（存进 LifeTemplate.fieldsConfig 的 JSON 里）。
  *
  * 所有字段都有默认值 —— 保证以后加键时，旧的 fieldsConfig 仍然能读出来。
@@ -102,5 +132,7 @@ data class LifeFieldConfig(
     /** 参与进度计算：作为分母（目标）。 */
     val progressTotal: Boolean = false,
     /** 派生计算（不存值）。 */
-    val derived: LifeDerivedKind? = null
+    val derived: LifeDerivedKind? = null,
+    /** 语义角色。主页看板、滑动完成、逾期判定都只认角色，不认字段名。 */
+    val role: LifeFieldRole = LifeFieldRole.PLAIN
 )

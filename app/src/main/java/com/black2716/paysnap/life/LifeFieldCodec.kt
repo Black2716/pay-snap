@@ -38,7 +38,8 @@ private data class FieldConfigDto(
     @SerialName("showInCard") val showInCard: Boolean = false,
     @SerialName("progressPart") val progressPart: Boolean = false,
     @SerialName("progressTotal") val progressTotal: Boolean = false,
-    val derived: String? = null
+    val derived: String? = null,
+    val role: String? = null
 )
 
 /**
@@ -72,6 +73,9 @@ object LifeFieldCodec {
             val derived = dto.derived?.let { name ->
                 LifeDerivedKind.entries.firstOrNull { it.name == name }
             }
+            val role = dto.role?.let { name ->
+                LifeFieldRole.entries.firstOrNull { it.name == name }
+            } ?: LifeFieldRole.PLAIN
             LifeFieldConfig(
                 key = dto.key,
                 label = dto.label,
@@ -84,7 +88,8 @@ object LifeFieldCodec {
                 showInCard = dto.showInCard,
                 progressPart = dto.progressPart,
                 progressTotal = dto.progressTotal,
-                derived = derived
+                derived = derived,
+                role = role
             )
         }
     }
@@ -98,7 +103,8 @@ object LifeFieldCodec {
                 required = f.required, defaultValue = f.defaultValue,
                 options = f.options, placeholder = f.placeholder, unit = f.unit,
                 showInCard = f.showInCard, progressPart = f.progressPart,
-                progressTotal = f.progressTotal, derived = f.derived?.name
+                progressTotal = f.progressTotal, derived = f.derived?.name,
+                role = if (f.role == LifeFieldRole.PLAIN) null else f.role.name
             )
         }
     )

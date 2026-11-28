@@ -67,20 +67,39 @@ class LifeViewModel(private val dao: LifeDao) : ViewModel() {
     fun showMessage(text: String) { _message.value = text }
 
     init {
-        seedIfEmpty()
+        seedOrSync()
     }
 
     /**
-     * 首次启动播种内置模板。
+     * 播种 / 同步内置模板。
      *
-     * 用"库为空才播种"而不是"每次启动 upsert"：
-     * 用户可能停用了某个内置模板，反复播种会把用户的关闭操作覆盖掉。
+     * 两种情形：
+     * 1. **库为空** —— 插入全部内置模板；
+     * 2. **库里已有内置模板，但字段配置过时** —— 用最新种子覆盖 fieldsConfig。
+     *
+     * 第 2 条是踩坑后补的：1.1.0 的用户库里躺着没有 role 标记的旧模板，
+     * 而"只在空库时播种"意味着新加的字段语义永远不会生效 ——
+     * 表现就是卡片标题显示模板名而不是用户填的内容。
+     *
+     * 只更新 fieldsConfig，**不动用户自建模板，也不动 enabled 开关**：
+     * 用户停用过的内置模板不该因为一次数据升级被重新打开。
      */
-    private fun seedIfEmpty() {
+    private fun seedOrSync() {
         viewModelScope.launch {
             runCatching {
-                if (dao.templateCount() == 0) {
+                val existing = dao.allTemplates()
+                if (existing.isEmpty()) {
                     dao.insertTemplates(LifeTemplateSeed.all())
+                    return@runCatching
+                }
+                val seeded = LifeTemplateSeed.all()
+                val byName = existing.filter { it.builtIn }.associateBy { it.name }
+                seeded.forEach { fresh ->
+                    val old = byName[fresh.name] ?: return@forEach
+                    if (old.fieldsConfig != fresh.fieldsConfig) {
+                        // 保留 id 与用户设的 enabled，只换字段定义
+                        dao.updateTemplate(old.copy(fieldsConfig = fresh.fieldsConfig))
+                    }
                 }
             }.onFailure { _message.value = "初始化生活模板失败：${it.message}" }
         }
@@ -124,6 +143,25 @@ class LifeViewModel(private val dao: LifeDao) : ViewModel() {
         viewModelScope.launch {
             runCatching { dao.deleteRecord(id) }
                 .onFailure { _message.value = "删除失败：${it.message}" }
+        }
+    }
+
+    /**
+     * 切换一条记录的完成状态。
+     *
+     * 只改标了 role = DONE 的那个字段，其余值原样保留 ——
+     * 不能重新序列化整个 map，否则以后加字段时旧值可能被默认值覆盖。
+     */
+    fun toggleDone(record: LifeRecord, fields: List<LifeFieldConfig>) {
+        val doneField = fields.firstOrNull { it.role == com.black2716.paysnap.life.LifeFieldRole.DONE }
+            ?: return
+        viewModelScope.launch {
+            runCatching {
+                val values = LifeFieldCodec.decodeValues(record.values).toMutableMap()
+                val next = values[doneField.key] != "true"
+                values[doneField.key] = if (next) "true" else "false"
+                dao.updateRecord(record.copy(values = LifeFieldCodec.encodeValues(values)))
+            }.onFailure { _message.value = "更新失败：${it.message}" }
         }
     }
 

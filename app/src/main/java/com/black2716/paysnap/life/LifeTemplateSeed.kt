@@ -37,10 +37,10 @@ object LifeTemplateSeed {
             icon = "savings",
             sortOrder = 0,
             fields = listOf(
-                LifeFieldConfig("title", "计划名称", LifeFieldType.TEXT, required = true, showInCard = true),
-                LifeFieldConfig("target", "目标金额", LifeFieldType.MONEY, required = true, progressTotal = true),
-                LifeFieldConfig("saved", "已存金额", LifeFieldType.MONEY, progressPart = true),
-                LifeFieldConfig("deadline", "截止日期", LifeFieldType.DATE),
+                LifeFieldConfig("title", "计划名称", LifeFieldType.TEXT, required = true, showInCard = true, role = LifeFieldRole.TITLE),
+                LifeFieldConfig("target", "目标金额", LifeFieldType.MONEY, required = true, progressTotal = true, role = LifeFieldRole.TARGET),
+                LifeFieldConfig("saved", "已存金额", LifeFieldType.MONEY, progressPart = true, role = LifeFieldRole.ACTUAL),
+                LifeFieldConfig("deadline", "截止日期", LifeFieldType.DATE, role = LifeFieldRole.DUE),
                 LifeFieldConfig("note", "备注", LifeFieldType.TEXT, placeholder = "为什么要存这笔钱")
             )
         ),
@@ -50,9 +50,9 @@ object LifeTemplateSeed {
             icon = "todo",
             sortOrder = 1,
             fields = listOf(
-                LifeFieldConfig("title", "要做的事", LifeFieldType.TEXT, required = true, showInCard = true),
-                LifeFieldConfig("done", "已完成", LifeFieldType.BOOLEAN),
-                LifeFieldConfig("due", "截止日期", LifeFieldType.DATE, showInCard = true),
+                LifeFieldConfig("title", "要做的事", LifeFieldType.TEXT, required = true, showInCard = true, role = LifeFieldRole.TITLE),
+                LifeFieldConfig("done", "已完成", LifeFieldType.BOOLEAN, role = LifeFieldRole.DONE),
+                LifeFieldConfig("due", "截止日期", LifeFieldType.DATE, showInCard = true, role = LifeFieldRole.DUE),
                 LifeFieldConfig(
                     "priority", "优先级", LifeFieldType.SELECT,
                     options = listOf("高", "中", "低"), defaultValue = "中"
@@ -65,8 +65,8 @@ object LifeTemplateSeed {
             icon = "countdown",
             sortOrder = 2,
             fields = listOf(
-                LifeFieldConfig("title", "事件", LifeFieldType.TEXT, required = true, showInCard = true),
-                LifeFieldConfig("target", "目标日期", LifeFieldType.DATE, required = true)
+                LifeFieldConfig("title", "事件", LifeFieldType.TEXT, required = true, showInCard = true, role = LifeFieldRole.TITLE),
+                LifeFieldConfig("target", "目标日期", LifeFieldType.DATE, required = true, role = LifeFieldRole.DUE)
             )
         ),
         template(
@@ -75,8 +75,8 @@ object LifeTemplateSeed {
             icon = "birthday",
             sortOrder = 3,
             fields = listOf(
-                LifeFieldConfig("title", "姓名", LifeFieldType.TEXT, required = true, showInCard = true),
-                LifeFieldConfig("birthday", "生日", LifeFieldType.DATE, required = true),
+                LifeFieldConfig("title", "姓名", LifeFieldType.TEXT, required = true, showInCard = true, role = LifeFieldRole.TITLE),
+                LifeFieldConfig("birthday", "生日", LifeFieldType.DATE, required = true, role = LifeFieldRole.DUE),
                 LifeFieldConfig("note", "备注", LifeFieldType.TEXT, placeholder = "喜欢什么")
             )
         ),
@@ -86,7 +86,7 @@ object LifeTemplateSeed {
             icon = "checkin",
             sortOrder = 4,
             fields = listOf(
-                LifeFieldConfig("title", "打卡项目", LifeFieldType.TEXT, required = true, showInCard = true),
+                LifeFieldConfig("title", "打卡项目", LifeFieldType.TEXT, required = true, showInCard = true, role = LifeFieldRole.TITLE),
                 LifeFieldConfig("note", "今天的情况", LifeFieldType.TEXT, placeholder = "想记点什么")
             )
         ),
@@ -96,7 +96,7 @@ object LifeTemplateSeed {
             icon = "mood",
             sortOrder = 5,
             fields = listOf(
-                LifeFieldConfig("mood", "心情评分", LifeFieldType.RATING, required = true, showInCard = true),
+                LifeFieldConfig("mood", "心情评分", LifeFieldType.RATING, required = true, showInCard = true, role = LifeFieldRole.TITLE),
                 LifeFieldConfig("note", "发生了什么", LifeFieldType.TEXT, placeholder = "今天怎么样")
             )
         )

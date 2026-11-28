@@ -254,7 +254,35 @@ private fun PaysnapMain(
                         viewModel = lifeVm,
                         onOpenRecord = { navController.navigate(NavRoutes.lifeDetail(it)) },
                         onCreate = { navController.navigate(NavRoutes.lifeCreate(it)) },
-                        onOpenReview = { navController.navigate(NavRoutes.LIFE_REVIEW) }
+                        onOpenCalendar = { navController.navigate(NavRoutes.LIFE_CALENDAR) },
+                        onOpenStats = { navController.navigate(NavRoutes.LIFE_STATS) }
+                    )
+                }
+                composable(NavRoutes.LIFE_CALENDAR) {
+                    val lifeVm: LifeViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                LifeViewModel((lifeContext.applicationContext as PaysnapApp).container.lifeDao)
+                            }
+                        }
+                    )
+                    com.black2716.paysnap.ui.life.LifeCalendarScreen(
+                        viewModel = lifeVm,
+                        onOpenRecord = { navController.navigate(NavRoutes.lifeDetail(it)) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(NavRoutes.LIFE_STATS) {
+                    val lifeVm: LifeViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                LifeViewModel((lifeContext.applicationContext as PaysnapApp).container.lifeDao)
+                            }
+                        }
+                    )
+                    com.black2716.paysnap.ui.life.LifeStatsScreen(
+                        viewModel = lifeVm,
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable(NavRoutes.LIFE_REVIEW) {

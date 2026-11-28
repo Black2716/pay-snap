@@ -8,7 +8,7 @@
  * 协议: Apache License 2.0
  *
  * 文件: LifeScreen.kt
- * 说明: 生活模块首页（按类别分组展示）
+ * 说明: 生活模块主页（看板式分区）
  */
 
 package com.black2716.paysnap.ui.life
@@ -29,164 +29,321 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.black2716.paysnap.data.LifeCategory
-import com.black2716.paysnap.life.LifeDisplayKind
-import com.black2716.paysnap.life.LifeFieldContract
-import com.black2716.paysnap.ui.components.AppCard
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.black2716.paysnap.ui.components.ConfirmDialog
 import com.black2716.paysnap.ui.components.EmptyState
 import com.black2716.paysnap.ui.components.GroupTitle
 import com.black2716.paysnap.ui.components.TopBar
 import com.black2716.paysnap.ui.theme.Amber
-import com.black2716.paysnap.ui.theme.AmberDeep
 import com.black2716.paysnap.ui.theme.AmberSoft
 import com.black2716.paysnap.ui.theme.Card
+import com.black2716.paysnap.ui.theme.Danger
 import com.black2716.paysnap.ui.theme.Ink
 import com.black2716.paysnap.ui.theme.InkFaint
 import com.black2716.paysnap.ui.theme.InkSoft
-import com.black2716.paysnap.ui.theme.Line
 import com.black2716.paysnap.ui.theme.Paper
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * 生活模块首页。
+ * 生活模块主页。
  *
- * 结构借鉴 PalmNote 的分类分组（计划 / 时间 / 记录），但视觉完全按本 App 的
- * 「米白底 + 金橙点缀」重做：不抄它的渐变壁纸与进度环。
+ * 结构：快速添加栏 + 逾期 / 今日 / 待安排 / 已完成 四个分区。
+ *
+ * 为什么不按模板罗列：上一版是「六个模板卡片」，用户要挨个点开才知道今天该做什么。
+ * 按时间紧迫度分区，打开就知道现在要做什么 —— 这是从 PalmNote 主页学到的关键一点。
  */
 @Composable
 fun LifeScreen(
     viewModel: LifeViewModel,
     onOpenRecord: (Long) -> Unit,
     onCreate: (Long) -> Unit,
-    onOpenReview: () -> Unit = {}
+    onOpenCalendar: () -> Unit = {},
+    onOpenStats: () -> Unit = {}
 ) {
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     val records by viewModel.records.collectAsStateWithLifecycle()
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Paper)
-    ) {
+    var pendingDelete by remember { mutableStateOf<Long?>(null) }
+    var showCompleted by remember { mutableStateOf(false) }
+    var showPicker by remember { mutableStateOf(false) }
+
+    val board = remember(records, templates) {
+        LifeBoardBuilder.build(
+            records = records.map { it.record },
+            templates = templates.map { it.template }
+        )
+    }
+
+    // 快速添加默认落到「待办」模板；没有就落到第一个计划类模板
+    val quickTemplate = templates.firstOrNull { it.template.name == "待办" }
+        ?: templates.firstOrNull { it.template.category == "PLAN" }
+
+    Column(Modifier.fillMaxSize().background(Paper)) {
         TopBar(title = "生活") {
-            IconButton(onClick = onOpenReview, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    androidx.compose.material.icons.Icons.Rounded.Insights,
-                    contentDescription = "上月回顾",
-                    tint = InkSoft,
-                    modifier = Modifier.size(20.dp)
-                )
+            IconButton(onClick = onOpenCalendar, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Rounded.CalendarMonth, contentDescription = "日历", tint = InkSoft, modifier = Modifier.size(20.dp))
+            }
+            IconButton(onClick = onOpenStats, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Rounded.Insights, contentDescription = "统计", tint = InkSoft, modifier = Modifier.size(20.dp))
             }
         }
 
-        if (templates.isEmpty()) {
-            EmptyState(
-                icon = Icons.Rounded.Add,
-                title = "还没有生活模板",
-                hint = "下拉刷新或重新打开应用，内置模板会自动创建"
-            )
-            return@Column
-        }
-
-        // 每个模板下挂一条最近记录，列表页就能直接看到进度，不用点进去
-        val latestByTemplate = records.groupBy { it.record.templateId }
-            .mapValues { (_, list) -> list.first() }
-
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
         ) {
-            LifeCategory.entries.forEach { category ->
-                val group = templates.filter { it.template.category == category.name }
-                if (group.isEmpty()) return@forEach
-
-                item { GroupTitle(category.label) }
-
-                items(group, key = { it.template.id }) { item ->
-                    val latest = latestByTemplate[item.template.id]
-                    TemplateCard(
-                        title = item.template.name,
-                        fields = item.fields,
-                        latestValues = latest?.let {
-                            com.black2716.paysnap.life.LifeFieldCodec.decodeValues(it.record.values)
-                        }.orEmpty(),
-                        latestTime = latest?.record?.occurredAt,
-                        onClick = {
-                            if (latest == null) onCreate(item.template.id)
-                            else onOpenRecord(latest.record.id)
+            // ---------- 快速添加 ----------
+            if (quickTemplate != null) {
+                item(key = "quickadd") {
+                    QuickAddBar(
+                        onSubmit = { text ->
+                            viewModel.createRecord(
+                                templateId = quickTemplate.template.id,
+                                values = mapOf("title" to text),
+                                occurredAt = System.currentTimeMillis()
+                            )
                         },
-                        onAdd = { onCreate(item.template.id) }
+                        onExpand = { showPicker = true }
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+
+            if (!board.hasAny) {
+                item(key = "empty") {
+                    EmptyState(
+                        icon = Icons.Rounded.Add,
+                        title = "还没有记录",
+                        hint = "上面输入一句话就能记一条待办"
+                    )
+                }
+            }
+
+            // ---------- 逾期 ----------
+            if (board.overdue.isNotEmpty()) {
+                item { GroupTitle("已逾期 ${board.overdue.size}") }
+                items(board.overdue, key = { "od-${it.record.id}" }) { row ->
+                    BoardRowItem(
+                        row = row,
+                        canComplete = false,
+                        onOpen = { onOpenRecord(row.record.id) },
+                        onComplete = {},
+                        onDelete = { pendingDelete = row.record.id }
                     )
                     Spacer(Modifier.height(8.dp))
                 }
             }
+
+            // ---------- 今天 ----------
+            if (board.today.isNotEmpty()) {
+                item { GroupTitle("今天 ${board.today.size}") }
+                items(board.today, key = { "td-${it.record.id}" }) { row ->
+                    BoardRowItem(
+                        row = row,
+                        canComplete = hasDoneField(templates, row.templateId),
+                        onOpen = { onOpenRecord(row.record.id) },
+                        onComplete = { toggle(row, templates, viewModel) },
+                        onDelete = { pendingDelete = row.record.id }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+
+            // ---------- 待安排 ----------
+            if (board.unscheduled.isNotEmpty()) {
+                item { GroupTitle("待安排 ${board.unscheduled.size}") }
+                items(board.unscheduled, key = { "un-${it.record.id}" }) { row ->
+                    BoardRowItem(
+                        row = row,
+                        canComplete = hasDoneField(templates, row.templateId),
+                        onOpen = { onOpenRecord(row.record.id) },
+                        onComplete = { toggle(row, templates, viewModel) },
+                        onDelete = { pendingDelete = row.record.id }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+
+            // ---------- 已完成（默认折叠） ----------
+            if (board.completed.isNotEmpty()) {
+                item(key = "completed-header") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showCompleted = !showCompleted }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "已完成 ${board.completed.size}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = InkSoft,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = if (showCompleted) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = InkFaint,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                if (showCompleted) {
+                    items(board.completed, key = { "cp-${it.record.id}" }) { row ->
+                        BoardRowItem(
+                            row = row,
+                            canComplete = true,
+                            onOpen = { onOpenRecord(row.record.id) },
+                            onComplete = { toggle(row, templates, viewModel) },
+                            onDelete = { pendingDelete = row.record.id }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(90.dp)) }
         }
+    }
+
+    if (showPicker) {
+        TemplatePickerSheet(
+            templates = templates,
+            onDismiss = { showPicker = false },
+            onPick = { id ->
+                showPicker = false
+                onCreate(id)
+            }
+        )
+    }
+
+    pendingDelete?.let { id ->
+        ConfirmDialog(
+            title = "删除这条记录？",
+            text = "删除后无法恢复。",
+            confirmText = "删除",
+            danger = true,
+            onDismiss = { pendingDelete = null },
+            onConfirm = {
+                viewModel.deleteRecord(id)
+                pendingDelete = null
+            }
+        )
     }
 }
 
-@Composable
-private fun TemplateCard(
-    title: String,
-    fields: List<com.black2716.paysnap.life.LifeFieldConfig>,
-    latestValues: Map<String, String>,
-    latestTime: Long?,
-    onClick: () -> Unit,
-    onAdd: () -> Unit
+private fun hasDoneField(templates: List<LifeViewModel.TemplateUi>, templateId: Long): Boolean =
+    templates.firstOrNull { it.template.id == templateId }
+        ?.fields?.any { it.role == com.black2716.paysnap.life.LifeFieldRole.DONE } == true
+
+private fun toggle(
+    row: BoardRow,
+    templates: List<LifeViewModel.TemplateUi>,
+    viewModel: LifeViewModel
 ) {
-    AppCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(AmberSoft),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(title.take(1), color = AmberDeep, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    val fields = templates.firstOrNull { it.template.id == row.templateId }?.fields.orEmpty()
+    viewModel.toggleDone(row.record, fields)
+}
+
+@Composable
+private fun BoardRowItem(
+    row: BoardRow,
+    canComplete: Boolean,
+    onOpen: () -> Unit,
+    onComplete: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val overdue = row.dueDate != null &&
+        row.dueDate.isBefore(java.time.LocalDate.now()) && !row.done
+    LifeSwipeRow(
+        canComplete = canComplete,
+        onSwipeComplete = onComplete,
+        onSwipeDelete = onDelete
+    ) {
+        LifeRecordCard(
+            iconText = row.iconText,
+            title = row.title,
+            subtitle = row.subtitle,
+            fields = row.cardFields,
+            progress = row.progress,
+            done = row.done,
+            danger = overdue,
+            onClick = onOpen
+        )
+    }
+}
+
+/** 快速添加栏：一行输入 + 回车即记。 */
+@Composable
+private fun QuickAddBar(onSubmit: (String) -> Unit, onExpand: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val submit: () -> Unit = {
+        if (text.isNotBlank()) {
+            onSubmit(text.trim())
+            text = ""
+        }
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Card)
+            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (text.isEmpty()) {
+                Text("记点什么…", fontSize = 13.sp, color = InkFaint)
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                // 卡片上只显示标了 showInCard 的字段，避免堆满
-                val cardFields = fields.filter { it.showInCard }
-                val preview = cardFields.mapNotNull { f ->
-                    val raw = latestValues[f.key] ?: return@mapNotNull null
-                    LifeValueFormatter.format(f, raw)
-                }
-                if (preview.isNotEmpty()) {
-                    Text(preview.joinToString(" · "), fontSize = 12.sp, color = InkSoft)
-                } else {
-                    Text("还没有记录", fontSize = 12.sp, color = InkFaint)
-                }
-            }
-            Box(
-                Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(Amber)
-                    .clickable(onClick = onAdd),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "新建", tint = Ink, modifier = Modifier.size(18.dp))
-            }
+            BasicTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = Ink),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { submit() }),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        IconButton(onClick = onExpand, modifier = Modifier.size(34.dp)) {
+            Icon(Icons.Rounded.Add, contentDescription = "选择类型", tint = InkSoft, modifier = Modifier.size(19.dp))
+        }
+        IconButton(
+            onClick = submit,
+            enabled = text.isNotBlank(),
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (text.isNotBlank()) Amber else AmberSoft)
+        ) {
+            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "记下", tint = Ink, modifier = Modifier.size(17.dp))
         }
     }
 }
