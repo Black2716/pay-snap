@@ -1,11 +1,11 @@
 {
-  "version": "1.2.3",
-  "notes": "生活模块新增内联快捷编辑（卡片右侧「改」，评分点星/待办打勾/优先级/金额直接改，改一个存一次）；统计页改为读字段（金额累计、数值汇总、评分五档分布与均值、完成率、选项占比）；修复升级后内置模板「倒计时 / 生日」不补插的问题。",
-  "apk": "https://github.com/Black2716/pay-snap/releases/download/v1.2.3/pay-snap-v1.2.3.apk",
+  "version": "1.3.0",
+  "notes": "生活记录会到期提醒了：生日、纪念日、倒计时在到期前一天早上 8 点发通知；生日与纪念日按每年重复算，已完成的记录不提醒；开关在「我的 → 生活 → 到期提醒」，开启时先检查通知权限，设完再点一次可当场验证有没有通知；手机重启后自动重排闹钟。",
+  "apk": "https://github.com/Black2716/pay-snap/releases/download/v1.3.0/pay-snap-v1.3.0.apk",
   "mirrors": [
-    "https://gh-proxy.com/https://github.com/Black2716/pay-snap/releases/download/v1.2.3/pay-snap-v1.2.3.apk",
-    "https://ghfast.top/https://github.com/Black2716/pay-snap/releases/download/v1.2.3/pay-snap-v1.2.3.apk",
-    "https://github.moeyy.xyz/https://github.com/Black2716/pay-snap/releases/download/v1.2.3/pay-snap-v1.2.3.apk"
+    "https://gh-proxy.com/https://github.com/Black2716/pay-snap/releases/download/v1.3.0/pay-snap-v1.3.0.apk",
+    "https://ghfast.top/https://github.com/Black2716/pay-snap/releases/download/v1.3.0/pay-snap-v1.3.0.apk",
+    "https://github.moeyy.xyz/https://github.com/Black2716/pay-snap/releases/download/v1.3.0/pay-snap-v1.3.0.apk"
   ],
-  "sha256": "c59f8566ca16067a4cdb864ecbbe8df8a7bd450153716e3fd5de1067521ee2e3"
+  "sha256": "fd17ccae9e21e4cfb03761ce982c8ac6852bf44b77ffcd6454f84c7da29d17f5"
 }

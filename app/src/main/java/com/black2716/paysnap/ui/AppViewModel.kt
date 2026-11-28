@@ -524,4 +524,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         settings.popupEnabled = enabled
         return true
     }
+
+    /** 生活提醒开关的当前值。 */
+    fun isLifeReminderEnabled(): Boolean = settings.lifeReminderEnabled
+
+    /**
+     * 切换生活提醒。
+     *
+     * 打开时立刻排闹钟、关闭时立刻取消 —— 两者都必须在同一次调用里做，
+     * 否则用户关掉开关后仍会收到一条「已经排好但没被取消」的通知，
+     * 那种情况下他只会认为开关是坏的。
+     */
+    fun setLifeReminderEnabled(context: Context, enabled: Boolean) {
+        settings.lifeReminderEnabled = enabled
+        if (enabled) {
+            com.black2716.paysnap.life.LifeReminderScheduler.schedule(context)
+        } else {
+            com.black2716.paysnap.life.LifeReminderScheduler.cancel(context)
+        }
+    }
 }

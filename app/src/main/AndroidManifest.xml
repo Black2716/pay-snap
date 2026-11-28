@@ -26,6 +26,9 @@
     -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- 生活提醒的闹钟不持久化，重启后要重新排上。 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- 即时确认悬浮窗：记录落库后短暂浮在最上层让用户一键确认。 -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- 悬浮窗服务必须以前台服务运行，否则 Android 8+ 会立刻回收。 -->
@@ -110,6 +113,29 @@
             去掉它不会降低安全性：SMS_RECEIVED 是受保护广播，
             只有系统能发出，第三方应用无法伪造。
         -->
+        <!--
+            生活提醒：生日/纪念日/倒计时到期前一天发一条通知。
+
+            同时监听 BOOT_COMPLETED —— 闹钟存在系统里，
+            重启后会被清空，不重新排就等于提醒永远停了。
+            RECEIVE_BOOT_COMPLETED 只是接收广播的权限，不涉及隐私。
+        -->
+        <receiver
+            android:name=".life.LifeReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.black2716.paysnap.life.REMINDER_CHECK" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".life.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".sms.SmsReceiver"
             android:exported="true">

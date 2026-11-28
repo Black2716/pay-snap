@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -135,6 +136,8 @@ fun ProfileScreen(
     var accessibilityInSettings by remember {
         mutableStateOf(PopupAccessibilityService.isEnabledInSettings(context))
     }
+    // 生活提醒（生日/纪念日/倒计时前一天）。默认关闭，属于「没被要求就别打扰」。
+    var lifeReminder by remember { mutableStateOf(viewModel.isLifeReminderEnabled()) }
     var batteryOk by remember { mutableStateOf(KeepAliveHelper.isIgnoringBatteryOptimizations(context)) }
     var notifOk by remember { mutableStateOf(viewModel.areNotificationsEnabled(context)) }
     val notifLauncher = rememberLauncherForActivityResult(
@@ -154,6 +157,7 @@ fun ProfileScreen(
                 accessibilityInSettings = PopupAccessibilityService.isEnabledInSettings(context)
                 batteryOk = KeepAliveHelper.isIgnoringBatteryOptimizations(context)
                 notifOk = viewModel.areNotificationsEnabled(context)
+                lifeReminder = viewModel.isLifeReminderEnabled()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -236,6 +240,56 @@ fun ProfileScreen(
                         value = "CSV / JSON",
                         tint = AmberDeep,
                         onClick = onOpenImport
+                    )
+                }
+                Spacer(Modifier.height(20.dp))
+                GroupTitle("生活")
+                AppCard {
+                    SettingsRow(
+                        icon = Icons.AutoMirrored.Rounded.EventNote,
+                        title = "到期提醒",
+                        value = if (lifeReminder) "每天 8:00 · 点此测试" else "去开启",
+                        tint = if (lifeReminder) AmberDeep else InkSoft,
+                        onClick = {
+                            val turningOn = !lifeReminder
+                            // 关掉时直接撤闹钟；打开时先确认通知权限，
+                            // 否则闹钟会按时响、通知却发不出来，用户只看到「设置了但没用」。
+                            if (turningOn && !notifOk) {
+                                viewModel.showMessage("请先允许通知，否则提醒发不出来")
+                                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                    notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    KeepAliveHelper.openNotificationSettings(context)
+                                }
+                            } else if (turningOn) {
+                                viewModel.setLifeReminderEnabled(context, true)
+                                lifeReminder = true
+                            } else {
+                                // 已开启时点一下 = 立刻按当前数据跑一次检查。
+                                // 提醒这种东西「设了但不知道会不会响」是最糟的状态，
+                                // 必须给用户一个当场能验证的按钮（和悬浮窗的「点此测试」同理）。
+                                // 同 uid 发广播不受 exported=false 限制，不需要为此放开接收器。
+                                runCatching {
+                                    context.sendBroadcast(
+                                        android.content.Intent(
+                                            context,
+                                            com.black2716.paysnap.life.LifeReminderReceiver::class.java
+                                        ).setAction(com.black2716.paysnap.life.LifeReminderReceiver.ACTION_CHECK)
+                                    )
+                                    viewModel.showMessage("已检查一次；今天或明天没有到期的记录就不会有通知")
+                                }.onFailure {
+                                    viewModel.showMessage("测试失败：" + it.message)
+                                }
+                            }
+                        }
+                    )
+                    Text(
+                        text = "生日的，纪念日的，还有倒计时 —— 到期前一天早上 8 点提醒一次。\n" +
+                            "手机重启后会自动重新排上；但如果在系统里强制停止了本应用，需要再打开一次应用。",
+                        fontSize = 10.sp,
+                        color = InkFaint,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
                 Spacer(Modifier.height(20.dp))

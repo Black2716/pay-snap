@@ -57,6 +57,15 @@ interface LifeDao {
     @Query("SELECT * FROM life_records ORDER BY occurredAt DESC, id DESC")
     fun observeRecords(): Flow<List<LifeRecord>>
 
+    /**
+     * 一次性读全部记录。
+     *
+     * 提醒接收器活在广播里，没有可以收集 Flow 的界面生命周期；
+     * 用 observeRecords() 拿首帧既别扭又要管订阅关闭。
+     */
+    @Query("SELECT * FROM life_records")
+    suspend fun allRecordsOnce(): List<LifeRecord>
+
     @Query("SELECT * FROM life_records WHERE templateId = :templateId ORDER BY occurredAt DESC, id DESC")
     fun observeRecordsOfTemplate(templateId: Long): Flow<List<LifeRecord>>
 

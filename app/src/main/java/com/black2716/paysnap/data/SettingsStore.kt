@@ -64,11 +64,24 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean(KEY_POPUP_ENABLED, value).apply()
         }
 
+    /**
+     * 生活提醒开关（生日、纪念日、倒计时到期前一天发通知）。
+     *
+     * 默认关闭：定时通知属于「没被要求就别打扰」，
+     * 而且没有通知权限的机型上它会静默失败，开着反而制造困惑。
+     */
+    var lifeReminderEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LIFE_REMINDER, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_LIFE_REMINDER, value).apply()
+        }
+
     companion object {
         const val FILE_NAME = "paysnap_ui"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_GUIDE_DONE = "guide_done"
         private const val KEY_BOOK_ID = "book_id"
         private const val KEY_POPUP_ENABLED = "popup_enabled"
+        private const val KEY_LIFE_REMINDER = "life_reminder_enabled"
     }
 }
