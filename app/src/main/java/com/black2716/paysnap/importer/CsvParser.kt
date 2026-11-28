@@ -16,17 +16,21 @@ package com.black2716.paysnap.importer
 object CsvParser {
 
     fun parse(text: String): List<List<String>> {
+        // 导出的 CSV 开头带 UTF-8 BOM（Excel 靠它认出编码），
+        // 但 BOM 会粘在第一个单元格里，让「日期时间」变成 "﻿日期时间"，
+        // 表头就再也匹配不上别名表了。在这里统一剥掉。
+        val src = text.removePrefix("\uFEFF")
         val rows = ArrayList<List<String>>()
         val row = ArrayList<String>()
         val cell = StringBuilder()
         var inQuotes = false
         var i = 0
-        while (i < text.length) {
-            val c = text[i]
+        while (i < src.length) {
+            val c = src[i]
             when {
                 inQuotes -> {
                     if (c == '"') {
-                        if (i + 1 < text.length && text[i + 1] == '"') {
+                        if (i + 1 < src.length && src[i + 1] == '"') {
                             cell.append('"')
                             i++
                         } else {

@@ -45,8 +45,15 @@ object LifeTemplateSync {
             val old = byName[fresh.name]
             when {
                 old == null -> toInsert += fresh
-                old.fieldsConfig != fresh.fieldsConfig ->
-                    toUpdate += old.copy(fieldsConfig = fresh.fieldsConfig)
+                old.fieldsConfig != fresh.fieldsConfig || old.kind != fresh.kind ||
+                    old.sortOrder != fresh.sortOrder ->
+                    // 字段、语义、排序任一不同都要落库：只比字段的话，
+                    // 1.4.0 给老模板补的 kind 永远进不了老用户的库（提醒会继续按名字猜）。
+                    toUpdate += old.copy(
+                        fieldsConfig = fresh.fieldsConfig,
+                        kind = fresh.kind,
+                        sortOrder = fresh.sortOrder
+                    )
             }
         }
         return Plan(toInsert = toInsert, toUpdate = toUpdate)

@@ -417,9 +417,9 @@ fun RecordScreen(
 
     if (showDeleteDialog) {
         ConfirmDialog(
-            title = "删除这条记录？",
-            text = "删除后无法恢复。",
-            confirmText = "删除",
+            title = "移入回收站？",
+            text = "可以在「我的 → 回收站」里恢复，或在那里彻底删除。",
+            confirmText = "移入回收站",
             danger = true,
             onDismiss = { showDeleteDialog = false },
             onConfirm = {

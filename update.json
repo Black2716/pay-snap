@@ -1,11 +1,11 @@
 {
-  "version": "1.3.0",
-  "notes": "生活记录会到期提醒了：生日、纪念日、倒计时在到期前一天早上 8 点发通知；生日与纪念日按每年重复算，已完成的记录不提醒；开关在「我的 → 生活 → 到期提醒」，开启时先检查通知权限，设完再点一次可当场验证有没有通知；手机重启后自动重排闹钟。",
-  "apk": "https://github.com/Black2716/pay-snap/releases/download/v1.3.0/pay-snap-v1.3.0.apk",
+  "version": "1.4.0",
+  "notes": "删除的流水不再直接消失：先进「我的 → 回收站」，能恢复也能彻底删，回收站里的不计入统计、图表与余额。新增搜索流水：关键字同时匹配备注、对方和金额，可再按时间范围、收支方向、账户、分类收窄，并一键把当前结果导出成 CSV（带 UTF-8 BOM，Excel 打开不乱码，表头与自己导入用的别名对齐，导出的文件能直接再导回来）。生活模块从 6 个模板扩到 19 个：补齐购物清单、旅行计划、目标、阅读、学习、物品维护、正数日、纪念日、日记、订阅、报表、专注、身体。模板语义单独存了一列，把「生日」改名也照样每年提醒，自建一个叫「生日」的倒计时不会被误判成年重复。模板选择面板改成可滚动。",
+  "apk": "https://github.com/Black2716/pay-snap/releases/download/v1.4.0/pay-snap-v1.4.0.apk",
   "mirrors": [
-    "https://gh-proxy.com/https://github.com/Black2716/pay-snap/releases/download/v1.3.0/pay-snap-v1.3.0.apk",
-    "https://ghfast.top/https://github.com/Black2716/pay-snap/releases/download/v1.3.0/pay-snap-v1.3.0.apk",
-    "https://github.moeyy.xyz/https://github.com/Black2716/pay-snap/releases/download/v1.3.0/pay-snap-v1.3.0.apk"
+    "https://gh-proxy.com/https://github.com/Black2716/pay-snap/releases/download/v1.4.0/pay-snap-v1.4.0.apk",
+    "https://ghfast.top/https://github.com/Black2716/pay-snap/releases/download/v1.4.0/pay-snap-v1.4.0.apk",
+    "https://github.moeyy.xyz/https://github.com/Black2716/pay-snap/releases/download/v1.4.0/pay-snap-v1.4.0.apk"
   ],
-  "sha256": "fd17ccae9e21e4cfb03761ce982c8ac6852bf44b77ffcd6454f84c7da29d17f5"
+  "sha256": "5aed7ace8fb3ba1380b9a71a3f31c1148ed566449f22c3e1c41084a53a715334"
 }

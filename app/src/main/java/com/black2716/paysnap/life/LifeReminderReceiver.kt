@@ -102,7 +102,8 @@ class LifeReminderReceiver : BroadcastReceiver() {
             title = title,
             dueEpochDay = dueDay,
             done = done,
-            yearly = LifeReminder.isYearly(tpl.name)
+            // 语义看持久化的 kind，名字只作兜底（见 LifeTemplateKind 的注释）。
+            yearly = tpl.isYearlyTemplate()
         )
     }
 

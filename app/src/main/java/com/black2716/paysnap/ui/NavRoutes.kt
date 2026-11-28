@@ -35,6 +35,12 @@ object NavRoutes {
     /** 未识别通知诊断页，用于排查通知文案变体导致的漏记。 */
     const val DIAGNOSTICS = "diagnostics"
 
+    /** 流水搜索与筛选。 */
+    const val SEARCH = "search"
+
+    /** 账目回收站。 */
+    const val RECYCLE = "recycle"
+
     // ---------- 生活模块 ----------
 
     /** 生活模块首页（底部导航第 2 项）。 */

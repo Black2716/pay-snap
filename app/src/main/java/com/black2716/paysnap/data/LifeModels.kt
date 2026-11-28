@@ -37,6 +37,9 @@ enum class LifeCategory(val label: String) {
  * 加一种新工具 = 加一条模板数据，不动数据库结构。
  *
  * @param fieldsConfig 字段定义数组的 JSON，形如 [{"key":"target","label":"目标金额","type":"MONEY",...}]
+ * @param kind 语义身份（LifeTemplateKind 的枚举名）。**不能用名字或 icon 推断语义** ——
+ *   用户把「生日」改名成「老妈生日」后就不该整年不提醒，自建一个叫「生日」的倒计时
+ *   也不该被按年重复。老库这一列是空串，读取走 resolvedKind() 回落 GENERIC。
  * @param builtIn 内置模板（可停用不可删），用户自建模板可删
  */
 @Entity(tableName = "life_templates")
@@ -46,6 +49,7 @@ data class LifeTemplate(
     val category: String,
     val icon: String,
     val fieldsConfig: String,
+    val kind: String = "",
     val builtIn: Boolean = false,
     val enabled: Boolean = true,
     val sortOrder: Int = 0

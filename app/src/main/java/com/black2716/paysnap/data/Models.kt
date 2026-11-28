@@ -92,7 +92,17 @@ data class Txn(
     val externalId: String? = null,
     /** 交易单号/流水号，来自短信或通知正文。去重时优先按它精确匹配。 */
     val refNo: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /**
+     * 移入回收站的时间戳，null = 没删。
+     *
+     * 用时间戳而不是布尔：界面上要显示「3 天前删的」，
+     * 而且以后做「30 天后自动清理」不需要再加一列。
+     *
+     * 删除必须是软删除 —— 记账记录的删除多是手滑，
+     * 硬删一次就永久丢账，对本地应用是不可接受的。
+     */
+    val deletedAt: Long? = null
 )
 
 data class AccountDelta(val accountId: Long, val delta: Long)

@@ -306,7 +306,11 @@ class AppRepositoryTest {
 
         repo.discardPending(id)
         assertEquals(0, repo.observePending().first().size)
-        assertNull(db.txnDao().byId(id))
+        // 1.4.0 起丢弃是软删除：行还在，但带上了删除时间戳，
+        // 所以待确认列表、统计、余额都不再算它，而用户还能在回收站里找回来。
+        val discarded = db.txnDao().byId(id)
+        assertNotNull(discarded)
+        assertNotNull(discarded!!.deletedAt)
     }
 
     private fun notification(

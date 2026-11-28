@@ -18,10 +18,13 @@ class LifeTemplateSyncTest {
         name: String,
         fields: String = "[]",
         builtIn: Boolean = true,
-        enabled: Boolean = true
+        enabled: Boolean = true,
+        kind: String = "",
+        sortOrder: Int = 0
     ) = LifeTemplate(
         id = id, name = name, category = "PLAN", icon = "x",
-        fieldsConfig = fields, builtIn = builtIn, enabled = enabled
+        fieldsConfig = fields, kind = kind, sortOrder = sortOrder,
+        builtIn = builtIn, enabled = enabled
     )
 
     @Test
@@ -75,5 +78,27 @@ class LifeTemplateSyncTest {
         val seeded = listOf(tpl(0, "存钱计划", fields = "same"))
         val plan = LifeTemplateSync.plan(existing, seeded)
         assertTrue(plan.isEmpty)
+    }
+
+    @Test
+    fun `老库里缺 kind 的内置模板要补上语义`() {
+        // 1.3.0 及更早的库里没有 kind 列（迁移后是空串），
+        // 只比 fieldsConfig 的话这条永远修不上，提醒会一直按名字猜。
+        val existing = listOf(tpl(3, "生日", fields = "same", kind = ""))
+        val seeded = listOf(tpl(0, "生日", fields = "same", kind = "BIRTHDAY"))
+        val plan = LifeTemplateSync.plan(existing, seeded)
+        assertTrue(plan.toInsert.isEmpty())
+        assertEquals(1, plan.toUpdate.size)
+        assertEquals("BIRTHDAY", plan.toUpdate.single().kind)
+        assertEquals(3L, plan.toUpdate.single().id)
+    }
+
+    @Test
+    fun `排序变化也要落库`() {
+        // 1.4.0 给 19 个模板重排了 sortOrder，不落库的话面板顺序会新旧混乱。
+        val existing = listOf(tpl(2, "待办", fields = "same", kind = "TODO", sortOrder = 1))
+        val seeded = listOf(tpl(0, "待办", fields = "same", kind = "TODO", sortOrder = 2))
+        val plan = LifeTemplateSync.plan(existing, seeded)
+        assertEquals(2, plan.toUpdate.single().sortOrder)
     }
 }

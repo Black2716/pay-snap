@@ -85,17 +85,21 @@ interface CategoryDao {
 interface TxnDao {
     @Query(
         "SELECT * FROM txns WHERE bookId = :bookId AND status = 'CONFIRMED' " +
-            "AND time >= :start AND time < :end ORDER BY time DESC, id DESC"
+            "AND deletedAt IS NULL AND time >= :start AND time < :end ORDER BY time DESC, id DESC"
     )
     fun observeRange(bookId: Long, start: Long, end: Long): Flow<List<Txn>>
 
-    @Query("SELECT * FROM txns WHERE status = 'PENDING' ORDER BY time DESC")
+    @Query("SELECT * FROM txns WHERE status = 'PENDING' AND deletedAt IS NULL ORDER BY time DESC")
     fun observePending(): Flow<List<Txn>>
 
     @Query("SELECT * FROM txns WHERE id = :id")
     suspend fun byId(id: Long): Txn?
 
-    @Query("SELECT * FROM txns WHERE bookId = :bookId AND externalId = :externalId LIMIT 1")
+    /** 回收站里的流水不参与去重：删掉的一笔如果又入账，应该重新出现而不是被悄悄吞掉。 */
+    @Query(
+        "SELECT * FROM txns WHERE bookId = :bookId AND externalId = :externalId " +
+            "AND deletedAt IS NULL LIMIT 1"
+    )
     suspend fun findByExternalId(bookId: Long, externalId: String): Txn?
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -113,10 +117,13 @@ interface TxnDao {
     @Query("DELETE FROM txns WHERE bookId = :bookId")
     suspend fun deleteByBook(bookId: Long)
 
-    @Query("SELECT COUNT(*) FROM txns WHERE accountId = :accountId OR toAccountId = :accountId")
+    @Query(
+        "SELECT COUNT(*) FROM txns WHERE deletedAt IS NULL " +
+            "AND (accountId = :accountId OR toAccountId = :accountId)"
+    )
     suspend fun countForAccount(accountId: Long): Int
 
-    @Query("SELECT COUNT(*) FROM txns WHERE categoryId = :categoryId")
+    @Query("SELECT COUNT(*) FROM txns WHERE deletedAt IS NULL AND categoryId = :categoryId")
     suspend fun countForCategory(categoryId: Long): Int
 
     /**
@@ -125,7 +132,10 @@ interface TxnDao {
      * 去重的第一优先级：同一笔支付的短信与通知会带同一个单号，
      * 命中即说明已经入过账，不必再看时间窗口。
      */
-    @Query("SELECT * FROM txns WHERE bookId = :bookId AND refNo = :refNo LIMIT 1")
+    @Query(
+        "SELECT * FROM txns WHERE bookId = :bookId AND refNo = :refNo " +
+            "AND deletedAt IS NULL LIMIT 1"
+    )
     suspend fun findByRefNo(bookId: Long, refNo: String): Txn?
 
 
@@ -137,7 +147,8 @@ interface TxnDao {
      */
     @Query(
         "SELECT * FROM txns WHERE bookId = :bookId AND kind = :kind AND amount = :amount " +
-            "AND time BETWEEN :start AND :end ORDER BY ABS(time - :anchor) ASC LIMIT 1"
+            "AND deletedAt IS NULL AND time BETWEEN :start AND :end " +
+            "ORDER BY ABS(time - :anchor) ASC LIMIT 1"
     )
     suspend fun findRecentMatching(
         bookId: Long,
@@ -158,21 +169,89 @@ interface TxnDao {
 
     @Query(
         "SELECT COUNT(*) FROM txns WHERE source = 'NOTIFICATION' AND accountId = :accountId " +
-            "AND amount = :amount AND time >= :since"
+            "AND deletedAt IS NULL AND amount = :amount AND time >= :since"
     )
     suspend fun countRecentNotification(accountId: Long, amount: Long, since: Long): Int
 
     @Query(
         "SELECT accountId, SUM(delta) AS delta FROM (" +
             "SELECT accountId AS accountId, CASE WHEN kind = 'INCOME' THEN amount ELSE -amount END AS delta " +
-            "FROM txns WHERE status = 'CONFIRMED' AND kind IN ('EXPENSE', 'INCOME') " +
+            "FROM txns WHERE status = 'CONFIRMED' AND deletedAt IS NULL " +
+            "AND kind IN ('EXPENSE', 'INCOME') " +
             "UNION ALL " +
             "SELECT accountId AS accountId, -amount AS delta FROM txns " +
-            "WHERE status = 'CONFIRMED' AND kind = 'TRANSFER' " +
+            "WHERE status = 'CONFIRMED' AND deletedAt IS NULL AND kind = 'TRANSFER' " +
             "UNION ALL " +
             "SELECT toAccountId AS accountId, amount AS delta FROM txns " +
-            "WHERE status = 'CONFIRMED' AND kind = 'TRANSFER' AND toAccountId IS NOT NULL" +
+            "WHERE status = 'CONFIRMED' AND deletedAt IS NULL AND kind = 'TRANSFER' " +
+            "AND toAccountId IS NOT NULL" +
             ") GROUP BY accountId"
     )
     fun observeAccountDeltas(): Flow<List<AccountDelta>>
+
+    // ---- 回收站 ----
+    //
+    // 删除一律走 [softDelete]：给 deletedAt 打时间戳，行还在库里。
+    // 上面的每一个查询都带 deletedAt IS NULL，所以被删的记录对所有
+    // 正常界面（首页、图表、资产、统计、归类计数）彻底不可见。
+
+    @Query("UPDATE txns SET deletedAt = :at WHERE id = :id")
+    suspend fun softDelete(id: Long, at: Long)
+
+    @Query("UPDATE txns SET deletedAt = NULL WHERE id = :id")
+    suspend fun restore(id: Long)
+
+    /** 回收站列表：最近删的排前面。 */
+    @Query("SELECT * FROM txns WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun observeRecycled(): Flow<List<Txn>>
+
+    /** 彻底删除一条。只在用户明确点「永久删除」时调用。 */
+    @Query("DELETE FROM txns WHERE id = :id AND deletedAt IS NOT NULL")
+    suspend fun purge(id: Long)
+
+    @Query("DELETE FROM txns WHERE deletedAt IS NOT NULL")
+    suspend fun purgeAllRecycled()
+
+    @Query("SELECT COUNT(*) FROM txns WHERE deletedAt IS NOT NULL")
+    suspend fun recycledCount(): Int
+
+    // ---- 搜索 ----
+
+    /**
+     * 多条件筛选。
+     *
+     * 除了关键字以外的条件都可空，SQL 用 `:x IS NULL OR ...` 把「没选这个条件」
+     * 和「选了这个值」区分开 —— 比拼 SQL 字符串安全，也不用为每种条件组合写一条 Query。
+     *
+     * keyword 同时匹配备注、对方名称、金额文本三个字段：用户找一笔账时可能记得
+     * 「星巴克」，也可能只记得「38」。空串表示不按关键字过滤。
+     */
+    @Query(
+        "SELECT * FROM txns WHERE bookId = :bookId AND deletedAt IS NULL " +
+            "AND status = 'CONFIRMED' AND time >= :start AND time < :end " +
+            "AND (:kind IS NULL OR kind = :kind) " +
+            "AND (:accountId IS NULL OR accountId = :accountId OR toAccountId = :accountId) " +
+            "AND (:categoryId IS NULL OR categoryId = :categoryId) " +
+            "AND (:keyword = '' OR note LIKE :pattern " +
+            "     OR counterparty LIKE :pattern OR CAST(amount AS TEXT) LIKE :pattern) " +
+            "ORDER BY time DESC, id DESC"
+    )
+    fun search(
+        bookId: Long,
+        keyword: String,
+        pattern: String,
+        kind: String?,
+        start: Long,
+        end: Long,
+        accountId: Long?,
+        categoryId: Long?
+    ): Flow<List<Txn>>
+
+    /** 导出：与界面无关，直接拿列表（时间正序，导出文件从头读到尾顺）。 */
+    @Query(
+        "SELECT * FROM txns WHERE bookId = :bookId AND deletedAt IS NULL " +
+            "AND status = 'CONFIRMED' AND time >= :start AND time < :end " +
+            "ORDER BY time ASC, id ASC"
+    )
+    suspend fun listForExport(bookId: Long, start: Long, end: Long): List<Txn>
 }

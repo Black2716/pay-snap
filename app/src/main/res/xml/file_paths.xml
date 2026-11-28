@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    可分享给外部应用的文件目录白名单。
+
+    updates/ 给自动更新装 APK 用；exports/ 给流水导出 CSV 用。
+    这里少写一条，对应的 FileProvider.getUriForFile 就会抛
+    IllegalArgumentException（PalmNote 踩过这个坑，被 runCatching 吞掉后
+    功能一直不可用且界面上看不出来）。
+-->
 <paths>
-    <cache-path
-        name="updates"
-        path="updates/" />
+    <cache-path name="updates" path="updates/" />
+    <cache-path name="exports" path="exports/" />
 </paths>

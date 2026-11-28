@@ -20,6 +20,7 @@ import com.black2716.paysnap.data.LifeRecord
 import com.black2716.paysnap.data.LifeTemplate
 import com.black2716.paysnap.life.LifeFieldCodec
 import com.black2716.paysnap.life.LifeFieldConfig
+import com.black2716.paysnap.life.LifeTemplateKind
 import com.black2716.paysnap.life.LifeTemplateSeed
 import com.black2716.paysnap.life.LifeTemplateSync
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -183,6 +184,10 @@ class LifeViewModel(private val dao: LifeDao) : ViewModel() {
                         category = category,
                         icon = "custom",
                         fieldsConfig = LifeFieldCodec.encodeFields(fields),
+                        // 自建模板没有语义身份，显式写 GENERIC 而不是留空：
+                        // 空串会被当成「1.4.0 之前的老数据」去按名字猜语义，
+                        // 于是自建一个叫「生日」的模板会被误判成每年重复。
+                        kind = LifeTemplateKind.GENERIC.name,
                         builtIn = false,
                         enabled = true,
                         // 排在所有内置模板之后

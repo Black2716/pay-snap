@@ -25,7 +25,7 @@ import androidx.room.TypeConverters
         // 生活模块：模板与记录。两张新表，与账目数据完全不交叉。
         LifeTemplate::class, LifeRecord::class
     ],
-    version = 3,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

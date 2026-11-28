@@ -44,6 +44,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -116,9 +118,12 @@ fun ProfileScreen(
     onOpenImport: () -> Unit,
     onOpenInbox: () -> Unit,
     onOpenChangelog: () -> Unit,
-    onOpenDiagnostics: () -> Unit = {}
+    onOpenDiagnostics: () -> Unit = {},
+    onOpenRecycle: () -> Unit = {},
+    onOpenSearch: () -> Unit = {}
 ) {
     val book by viewModel.currentBook.collectAsStateWithLifecycle()
+    val recycledCount by viewModel.recycledCount.collectAsStateWithLifecycle()
     val pendingCount by viewModel.pendingCount.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -222,6 +227,20 @@ fun ProfileScreen(
                 Spacer(Modifier.height(20.dp))
                 GroupTitle("记账")
                 AppCard {
+                    SettingsRow(
+                        icon = Icons.Rounded.Search,
+                        title = "搜索流水",
+                        onClick = onOpenSearch
+                    )
+                    Divider()
+                    SettingsRow(
+                        icon = Icons.Rounded.DeleteOutline,
+                        title = "回收站",
+                        value = if (recycledCount > 0) "${recycledCount} 条" else null,
+                        tint = if (recycledCount > 0) AmberDeep else InkSoft,
+                        onClick = onOpenRecycle
+                    )
+                    Divider()
                     SettingsRow(
                         icon = Icons.AutoMirrored.Rounded.MenuBook,
                         title = "账本管理",

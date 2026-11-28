@@ -237,7 +237,21 @@ private fun PaysnapMain(
                         onOpenInbox = { navController.navigate(NavRoutes.INBOX) },
                         onManageBooks = { navController.navigate(NavRoutes.BOOKS) },
                         onOpenCharts = { navController.navigate(NavRoutes.CHARTS) },
-                        onOpenAssets = { navController.navigate(NavRoutes.ASSETS) }
+                        onOpenAssets = { navController.navigate(NavRoutes.ASSETS) },
+                        onOpenSearch = { navController.navigate(NavRoutes.SEARCH) }
+                    )
+                }
+                composable(NavRoutes.SEARCH) {
+                    com.black2716.paysnap.ui.search.SearchScreen(
+                        viewModel = viewModel,
+                        onEditTxn = { navController.navigate(NavRoutes.record(it)) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(NavRoutes.RECYCLE) {
+                    com.black2716.paysnap.ui.recycle.RecycledScreen(
+                        viewModel = viewModel,
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 // 生活模块：列表 → 详情 / 新建。
@@ -404,7 +418,9 @@ private fun PaysnapMain(
                         onOpenImport = { navController.navigate(NavRoutes.IMPORT) },
                         onOpenInbox = { navController.navigate(NavRoutes.INBOX) },
                         onOpenChangelog = { navController.navigate(NavRoutes.CHANGELOG) },
-                        onOpenDiagnostics = { navController.navigate(NavRoutes.DIAGNOSTICS) }
+                        onOpenDiagnostics = { navController.navigate(NavRoutes.DIAGNOSTICS) },
+                        onOpenRecycle = { navController.navigate(NavRoutes.RECYCLE) },
+                        onOpenSearch = { navController.navigate(NavRoutes.SEARCH) }
                     )
                 }
                 composable(NavRoutes.DIAGNOSTICS) {

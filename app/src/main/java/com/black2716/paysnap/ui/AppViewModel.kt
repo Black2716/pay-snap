@@ -31,6 +31,8 @@ import com.black2716.paysnap.data.SettingsStore
 import com.black2716.paysnap.data.Txn
 import com.black2716.paysnap.data.TxnKind
 import com.black2716.paysnap.data.TxnStatus
+import com.black2716.paysnap.export.TxnCsv
+import com.black2716.paysnap.export.TxnExporter
 import com.black2716.paysnap.importer.BillImporter
 import com.black2716.paysnap.overlay.OverlayPermissionHelper
 import com.black2716.paysnap.importer.BillRow
@@ -44,6 +46,7 @@ import com.black2716.paysnap.update.UpdateInstaller
 import com.black2716.paysnap.update.UpdateUiState
 import com.black2716.paysnap.util.Dates
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -51,11 +54,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDateTime
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 
 data class AccountUi(val account: Account, val balance: Long)
 
@@ -389,6 +397,127 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         status = TxnStatus.CONFIRMED
                     )
                 )
+            }
+        }
+    }
+
+    // ---- 回收站 ----
+
+    /** 回收站列表。与首页同一个 TxnUi，所以卡片样式、金额符号都不用再写一遍。 */
+    val recycled: StateFlow<List<TxnUi>> =
+        combine(repo.observeRecycled(), categories, accountsUi) { list, cats, accs ->
+            list.toTxnUi(cats, accs)
+        }.stateInUi(viewModelScope, emptyList())
+
+    val recycledCount: StateFlow<Int> = recycled
+        .map { it.size }
+        .stateInUi(viewModelScope, 0)
+
+    fun restoreTxn(id: Long) {
+        viewModelScope.launch {
+            repo.restoreTxn(id)
+            _message.value = "已恢复到账本"
+        }
+    }
+
+    fun purgeTxn(id: Long) {
+        viewModelScope.launch { repo.purgeTxn(id) }
+    }
+
+    fun purgeAllRecycled() {
+        viewModelScope.launch {
+            repo.purgeAllRecycled()
+            _message.value = "回收站已清空"
+        }
+    }
+
+    // ---- 搜索 ----
+
+    /** 当前搜索条件。界面直接改它，结果流会自动重查。 */
+    val searchQuery = MutableStateFlow(SearchQuery())
+
+    val searchResults: StateFlow<List<TxnUi>> =
+        combine(validBookId, searchQuery) { id, q -> id to q }
+            .flatMapLatest { (id, q) ->
+                if (id <= 0) {
+                    flowOf(emptyList())
+                } else {
+                    val (start, end) = q.range.bounds()
+                    repo.search(id, q.keyword, q.kind, start, end, q.accountId, q.categoryId)
+                }
+            }
+            // 三路合并要用顶层的 combine(f1, f2, f3)：Flow 的链式 .combine 只有「接收者 + 一个流」这一种重载。
+            .let { raw -> combine(raw, categories, accountsUi) { list, cats, accs -> list.toTxnUi(cats, accs) } }
+            .stateInUi(viewModelScope, emptyList())
+
+    fun setSearchKeyword(text: String) {
+        searchQuery.value = searchQuery.value.copy(keyword = text)
+    }
+
+    fun setSearchKind(kind: TxnKind?) {
+        searchQuery.value = searchQuery.value.copy(kind = kind)
+    }
+
+    fun setSearchRange(range: SearchRange) {
+        searchQuery.value = searchQuery.value.copy(range = range)
+    }
+
+    fun setSearchAccount(accountId: Long?) {
+        searchQuery.value = searchQuery.value.copy(accountId = accountId)
+    }
+
+    fun setSearchCategory(categoryId: Long?) {
+        searchQuery.value = searchQuery.value.copy(categoryId = categoryId)
+    }
+
+    fun resetSearch() {
+        searchQuery.value = SearchQuery(range = searchQuery.value.range)
+    }
+
+    /**
+     * 按当前条件导出 CSV。
+     *
+     * 一次查询而不是流式收集：导出范围由用户选的档位决定（最多「全部」），
+     * 一本账几年的流水也就几千行，一次性取完再拼字符串比边收集边写简单得多，
+     * 也不会出现「导到一半用户退出了导出成半截文件」。
+     *
+     * @param onResult 成功给出文件，失败给 null 并已提示过原因。
+     */
+    fun exportCsv(context: Context, query: SearchQuery, onResult: (File?) -> Unit) {
+        viewModelScope.launch {
+            val bookId = validBookId.value
+            if (bookId <= 0) {
+                _message.value = "还没有账本，先建一个"
+                onResult(null)
+                return@launch
+            }
+            val (start, end) = query.range.bounds()
+            val result = runCatching {
+                val rows = repo.search(
+                    bookId = bookId,
+                    keyword = query.keyword,
+                    kind = query.kind,
+                    start = start,
+                    end = end,
+                    accountId = query.accountId,
+                    categoryId = query.categoryId
+                ).first()
+                val catNames = categories.value.associate { it.id to it.name }
+                val accNames = accountsUi.value.associate { it.account.id to it.account.name }
+                val text = TxnCsv.build(rows, { catNames[it] }, { accNames[it] })
+                val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")
+                    .format(LocalDateTime.now())
+                val name = "轻账-${query.range.label}-$stamp.csv"
+                withContext(Dispatchers.IO) { TxnExporter.write(context, name, text) }
+            }
+            result.onSuccess { file ->
+                _message.value = "已导出 ${file.name}"
+                onResult(file)
+            }.onFailure { error ->
+                // 这里的失败必须让用户看见：导出没成功却毫无提示，
+                // 用户只会反复点，最后以为功能坏了。
+                _message.value = "导出失败：${error.message ?: "写文件出错"}"
+                onResult(null)
             }
         }
     }

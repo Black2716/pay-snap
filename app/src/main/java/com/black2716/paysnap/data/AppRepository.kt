@@ -106,7 +106,14 @@ class AppRepository(private val db: AppDatabase) {
 
     suspend fun updateTxn(txn: Txn) = txnDao.update(txn)
 
-    suspend fun deleteTxn(id: Long) = txnDao.deleteById(id)
+    /**
+     * 移入回收站（软删除）。
+     *
+     * 记账记录的删除绝大多数是手滑：要么点错行，要么想改却按了删。
+     * 直接 DELETE 一次就永久丢账，对纯本地、没有云端副本的应用等于数据灾难，
+     * 所以删除统一改成打时间戳，所有查询靠 deletedAt IS NULL 把它藏起来。
+     */
+    suspend fun deleteTxn(id: Long) = txnDao.softDelete(id, System.currentTimeMillis())
 
     suspend fun txnById(id: Long): Txn? = txnDao.byId(id)
 
@@ -170,7 +177,13 @@ class AppRepository(private val db: AppDatabase) {
         txnDao.update(txn.copy(status = TxnStatus.CONFIRMED))
     }
 
-    suspend fun discardPending(id: Long) = txnDao.deleteById(id)
+    /**
+     * 收件箱里「不是我的账」也进回收站而不是直接抹掉。
+     *
+     * 误点的代价一样高：用户可能在忙碌中滑掉一条真实扣款，
+     * 之后对不上账时至少还能从回收站捞回来。
+     */
+    suspend fun discardPending(id: Long) = txnDao.softDelete(id, System.currentTimeMillis())
 
     /**
      * 自动记账的统一入口：短信与支付通知都走这里。
@@ -388,6 +401,47 @@ class AppRepository(private val db: AppDatabase) {
         }
         ImportCommit(imported = imported, duplicates = duplicates)
     }
+
+    // ---- 回收站 ----
+
+    fun observeRecycled(): Flow<List<Txn>> = txnDao.observeRecycled()
+
+    suspend fun restoreTxn(id: Long) = txnDao.restore(id)
+
+    suspend fun purgeTxn(id: Long) = txnDao.purge(id)
+
+    suspend fun purgeAllRecycled() = txnDao.purgeAllRecycled()
+
+    suspend fun recycledCount(): Int = txnDao.recycledCount()
+
+    // ---- 搜索 ----
+
+    fun search(
+        bookId: Long,
+        keyword: String,
+        kind: TxnKind?,
+        start: Long,
+        end: Long,
+        accountId: Long?,
+        categoryId: Long?
+    ): Flow<List<Txn>> {
+        val kw = keyword.trim()
+        // LIKE 的通配符要在这里拼：SQL 里拼接会让 Room 的参数绑定失效。
+        return txnDao.search(
+            bookId = bookId,
+            keyword = kw,
+            pattern = "%" + kw + "%",
+            kind = kind?.name,
+            start = start,
+            end = end,
+            accountId = accountId,
+            categoryId = categoryId
+        )
+    }
+
+    /** 导出用：一次拿全量（含回收站外的全部账本范围由调用方决定）。 */
+    suspend fun txnsForExport(bookId: Long, start: Long, end: Long): List<Txn> =
+        txnDao.listForExport(bookId, start, end)
 
     private fun normalizeCategoryName(value: String): String {
         val first = value.split('/', '>', '|', '\\', '＞', '、', '，')

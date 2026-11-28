@@ -80,6 +80,36 @@ object DbMigrations {
         }
     }
 
+    /**
+     * v3 → v4：账目回收站，给流水加软删除时间戳。
+     *
+     * 只加一列、允许为空，不需要重建表：
+     * - 老数据 deletedAt 为 NULL，语义正好是「没删过」，行为与升级前完全一致；
+     * - 唯一索引 (bookId, externalId) 未受影响。
+     *
+     * 之所以不改成一整列 Boolean：以后要按删除时间做「保留 30 天」的清理策略，
+     * 布尔列到时候还得再加一列，不如现在就带上时间。
+     */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE txns ADD COLUMN deletedAt INTEGER")
+        }
+    }
+
     /** 依次执行的迁移列表，按 from→to 顺序排列。 */
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /**
+     * v4 → v5：模板加语义列。
+     *
+     * 默认值是空串而不是 'GENERIC'，因为两者的含义不同：
+     * 空串 = 「这行数据比 kind 列还老，语义未知」，读取时回落 GENERIC；
+     * 显式 GENERIC = 「确认它是通用模板」。内置模板升级时会被种子数据覆写成真实语义，
+     * 用户自建的模板保持空串，行为与升级前完全一致。
+     */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE life_templates ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }
