@@ -20,6 +20,7 @@ import org.json.JSONObject
 /** 链路阶段。顺序即一次支付经过的完整流程。 */
 enum class TraceStage(val label: String) {
     DELIVERED("通知送达"),
+    SMS_RECEIVED("短信送达"),
     PARSED("解析成功"),
     PARSE_FAILED("解析失败"),
     SOURCE_REJECTED("来源被拒"),

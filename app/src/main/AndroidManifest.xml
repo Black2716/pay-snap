@@ -97,10 +97,22 @@
             priority 调高、并声明 BROADCAST_SMS 权限，保证应用被系统回收后仍能收到广播。
             exported=true 是因为该广播由系统发出，接收方必须对外可见。
         -->
+        <!--
+            短信入账通道。
+
+            这里**不要**写 android:permission="android.permission.BROADCAST_SMS"。
+            那个属性的语义是「发送方必须持有该权限才允许投递」：
+            AOSP 里 com.android.phone 持有它，所以能送达；
+            而 MIUI 用自家短信栈，未必被授予 BROADCAST_SMS ——
+            实测真机上广播在投递阶段就被丢弃，onReceive 根本不进，
+            表现就是「短信完全没反应」（模拟器 emu sms send 走 AOSP 路径，所以测不出来）。
+
+            去掉它不会降低安全性：SMS_RECEIVED 是受保护广播，
+            只有系统能发出，第三方应用无法伪造。
+        -->
         <receiver
             android:name=".sms.SmsReceiver"
-            android:exported="true"
-            android:permission="android.permission.BROADCAST_SMS">
+            android:exported="true">
             <intent-filter android:priority="999">
                 <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>

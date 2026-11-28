@@ -18,6 +18,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import com.black2716.paysnap.PaysnapApp
+import com.black2716.paysnap.notify.TraceStage
 import kotlinx.coroutines.launch
 
 /**
@@ -49,8 +50,29 @@ class SmsReceiver : BroadcastReceiver() {
             .takeIf { it > 0 }
             ?: System.currentTimeMillis()
 
-        val incoming = SmsParser.parse(fullBody, sender, carrierTimestamp) ?: return
         val app = context.applicationContext as? PaysnapApp ?: return
+
+        // 入口留痕：这一行能明确区分「广播根本没到」和「到了但没解析出来」。
+        // 真机上曾出现「短信毫无反应」，而当时既没有日志也没有诊断记录，
+        // 只能靠猜 —— 加上这条之后，用户在诊断页就能看到每一条收到的短信走到了哪一步。
+        app.container.trace.record(
+            TraceStage.SMS_RECEIVED,
+            sender + " len=" + fullBody.length + " " + fullBody.take(30)
+        )
+
+        val incoming = SmsParser.parse(fullBody, sender, carrierTimestamp)
+        if (incoming == null) {
+            // 解析失败不再静默：与通知通道保持一致，把原文留进诊断。
+            // 大部分是验证码/营销短信（正常忽略），但银行改文案时也能在这里发现。
+            val knownSender = ChinaSmsPatterns.matchSender(sender) != null
+            app.container.recordUnrecognized(
+                packageName = "sms:" + sender,
+                title = if (knownSender) "已知来源 · 未解析" else "未知来源",
+                text = fullBody,
+                reason = if (knownSender) "来自银行/支付号码，但没解析出金额或方向" else "发送方不在已知号码列表"
+            )
+            return
+        }
 
         val pending = goAsync()
         app.container.scope.launch {

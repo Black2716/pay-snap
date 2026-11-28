@@ -59,6 +59,8 @@ class PipelineTraceTest {
     @Test
     fun `stage count is stable`() {
         // 阶段数量变化意味着诊断页展示逻辑要同步调整，这里显式记录
-        assertEquals(15, TraceStage.entries.size)
+        // 16 = 原 15 个阶段 + 短信送达（SMS_RECEIVED）。
+        // 加阶段时这个数字必须同步改，否则这里会先失败，提醒去看诊断页展示逻辑。
+        assertEquals(16, TraceStage.entries.size)
     }
 }
