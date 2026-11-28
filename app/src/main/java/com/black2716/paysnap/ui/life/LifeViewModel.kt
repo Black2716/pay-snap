@@ -21,6 +21,7 @@ import com.black2716.paysnap.data.LifeTemplate
 import com.black2716.paysnap.life.LifeFieldCodec
 import com.black2716.paysnap.life.LifeFieldConfig
 import com.black2716.paysnap.life.LifeTemplateSeed
+import com.black2716.paysnap.life.LifeTemplateSync
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -88,19 +89,11 @@ class LifeViewModel(private val dao: LifeDao) : ViewModel() {
         viewModelScope.launch {
             runCatching {
                 val existing = dao.allTemplates()
-                if (existing.isEmpty()) {
-                    dao.insertTemplates(LifeTemplateSeed.all())
-                    return@runCatching
-                }
-                val seeded = LifeTemplateSeed.all()
-                val byName = existing.filter { it.builtIn }.associateBy { it.name }
-                seeded.forEach { fresh ->
-                    val old = byName[fresh.name] ?: return@forEach
-                    if (old.fieldsConfig != fresh.fieldsConfig) {
-                        // 保留 id 与用户设的 enabled，只换字段定义
-                        dao.updateTemplate(old.copy(fieldsConfig = fresh.fieldsConfig))
-                    }
-                }
+                // 决策逻辑在 LifeTemplateSync 里，有单测覆盖 ——
+                // 这里只负责落库。空库/补插/字段升级三种情形都由它判断。
+                val plan = LifeTemplateSync.plan(existing, LifeTemplateSeed.all())
+                if (plan.toInsert.isNotEmpty()) dao.insertTemplates(plan.toInsert)
+                plan.toUpdate.forEach { dao.updateTemplate(it) }
             }.onFailure { _message.value = "初始化生活模板失败：${it.message}" }
         }
     }

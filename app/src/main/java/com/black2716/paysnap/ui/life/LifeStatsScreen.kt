@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.black2716.paysnap.life.LifeFieldCodec
+import com.black2716.paysnap.life.LifeFieldStats
 import com.black2716.paysnap.ui.components.AppCard
 import com.black2716.paysnap.ui.components.EmptyState
 import com.black2716.paysnap.ui.components.TopBar
@@ -128,6 +130,22 @@ fun LifeStatsScreen(
     val streak = run {
         val days = dates.map { it.toEpochDay() }.distinct()
         com.black2716.paysnap.life.LifeDerived.streak(days, today.toEpochDay())
+    }
+
+    /**
+     * 字段级聚合。
+     *
+     * 上面那些图只回答「记了几条」，这里才回答「钱攒了多少、心情怎么样、
+     * 待办做完几成」。聚合逻辑在 LifeFieldStats 里，有单测。
+     */
+    val fieldStats = remember(records, templates) {
+        val tpls = templates.map { t ->
+            LifeFieldStats.Template(t.template.id, t.template.name, t.fields)
+        }
+        val rows = records.map {
+            LifeFieldStats.Input(it.record.templateId, LifeFieldCodec.decodeValues(it.record.values))
+        }
+        LifeFieldStats.aggregate(tpls, rows)
     }
 
     Column(Modifier.fillMaxSize().background(Paper)) {
@@ -239,6 +257,158 @@ fun LifeStatsScreen(
                 Spacer(Modifier.height(10.dp))
             }
 
+            // ---------- 金额 / 数值汇总 ----------
+            if (fieldStats.money.isNotEmpty() || fieldStats.numbers.isNotEmpty()) {
+                item {
+                    AppCard(Modifier.fillMaxWidth()) {
+                        Column {
+                            Text("累计", fontSize = 12.sp, color = InkFaint)
+                            Spacer(Modifier.height(10.dp))
+                            fieldStats.money.forEach { m ->
+                                SumRow(
+                                    label = m.templateName,
+                                    sub = m.label,
+                                    // 全应用统一「¥ + 纯数字」，这里不能只给数字：
+                                    // 少了符号，50.00 会和"50 次"之类的计数看起来同类
+                                    value = "¥" + com.black2716.paysnap.util.Money.format(m.cents)
+                                )
+                            }
+                            fieldStats.numbers.forEach { n ->
+                                SumRow(
+                                    label = n.templateName,
+                                    sub = n.label,
+                                    value = if (n.unit.isBlank()) trimNumber(n.total)
+                                    else trimNumber(n.total) + " " + n.unit
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+
+            // ---------- 评分分布 ----------
+            if (fieldStats.ratings.isNotEmpty()) {
+                item {
+                    AppCard(Modifier.fillMaxWidth()) {
+                        Column {
+                            Text("评分", fontSize = 12.sp, color = InkFaint)
+                            Spacer(Modifier.height(10.dp))
+                            fieldStats.ratings.forEach { rt ->
+                                RatingBlock(rt)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+
+            // ---------- 完成率 ----------
+            if (fieldStats.completions.isNotEmpty()) {
+                item {
+                    AppCard(Modifier.fillMaxWidth()) {
+                        Column {
+                            Text("完成率", fontSize = 12.sp, color = InkFaint)
+                            Spacer(Modifier.height(10.dp))
+                            fieldStats.completions.forEach { c ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        c.templateName,
+                                        fontSize = 13.sp,
+                                        color = Ink,
+                                        modifier = Modifier.width(72.dp)
+                                    )
+                                    Box(
+                                        Modifier
+                                            .weight(1f)
+                                            .height(8.dp)
+                                            .clip(CircleShape)
+                                            .background(Line.copy(alpha = 0.3f))
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxWidth((c.percent / 100f).coerceIn(0f, 1f))
+                                                .height(8.dp)
+                                                .clip(CircleShape)
+                                                .background(Amber)
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "${c.done}/${c.total}",
+                                        fontSize = 12.sp,
+                                        color = InkSoft,
+                                        modifier = Modifier.width(48.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+
+            // ---------- 选项分布 ----------
+            if (fieldStats.options.isNotEmpty()) {
+                item {
+                    AppCard(Modifier.fillMaxWidth()) {
+                        Column {
+                            Text("分布", fontSize = 12.sp, color = InkFaint)
+                            Spacer(Modifier.height(10.dp))
+                            fieldStats.options.forEach { opt ->
+                                Text(
+                                    "${opt.templateName} · ${opt.label}",
+                                    fontSize = 12.sp,
+                                    color = InkSoft
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                opt.items.forEach { (value, count) ->
+                                    val pct = count * 100 / opt.total.coerceAtLeast(1)
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            value,
+                                            fontSize = 13.sp,
+                                            color = Ink,
+                                            modifier = Modifier.width(72.dp)
+                                        )
+                                        Box(
+                                            Modifier
+                                                .weight(1f)
+                                                .height(8.dp)
+                                                .clip(CircleShape)
+                                                .background(Line.copy(alpha = 0.3f))
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .fillMaxWidth((pct / 100f).coerceIn(0.02f, 1f))
+                                                    .height(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Amber)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            "$count 次",
+                                            fontSize = 12.sp,
+                                            color = InkSoft,
+                                            modifier = Modifier.width(48.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+
             // ---------- 占比 ----------
             item {
                 AppCard(Modifier.fillMaxWidth()) {
@@ -318,6 +488,98 @@ private fun CompareRow(label: String, current: Int, previous: Int) {
         Spacer(Modifier.weight(1f))
         Text("上月 $previous", fontSize = 12.sp, color = InkFaint)
     }
+}
+
+/**
+ * 一行累计值：项目名 + 字段名 + 数值。
+ *
+ * 两个名字都要给：只说"存钱计划 12,000"用户不知道这是目标还是已存，
+ * 而这个区别决定了它是好消息还是坏消息。
+ */
+@Composable
+private fun SumRow(label: String, sub: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 13.sp, color = Ink)
+            Text(sub, fontSize = 11.sp, color = InkFaint)
+        }
+        Text(value, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+    }
+}
+
+/**
+ * 评分分布：均值 + 五档占比条。
+ *
+ * 只给均值会骗人 —— 全是 5 星和"一半 1 星一半 5 星"均值一样。
+ * 所以要连分布一起给。
+ */
+@Composable
+private fun RatingBlock(r: com.black2716.paysnap.life.LifeFieldStats.Rating) {
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${r.templateName} · ${r.label}",
+                fontSize = 13.sp,
+                color = Ink,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                String.format("%.1f", r.average),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Ink
+            )
+            Spacer(Modifier.width(4.dp))
+            Text("(${r.total} 次)", fontSize = 11.sp, color = InkFaint)
+        }
+        Spacer(Modifier.height(6.dp))
+        // 从 5 星到 1 星，和用户看评分时的习惯顺序一致
+        (5 downTo 1).forEach { star ->
+            val count = r.counts.getOrElse(star - 1) { 0 }
+            val pct = count * 100 / r.total.coerceAtLeast(1)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("${star}★", fontSize = 11.sp, color = InkSoft, modifier = Modifier.width(26.dp))
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(Line.copy(alpha = 0.3f))
+                ) {
+                    if (count > 0) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth((pct / 100f).coerceIn(0.02f, 1f))
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(Amber)
+                        )
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (count > 0) "$count" else "",
+                    fontSize = 11.sp,
+                    color = InkFaint,
+                    modifier = Modifier.width(20.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+/** 去掉 "12.0" 这种多余的小数尾巴，与 LifeValueFormatter 保持一致。 */
+private fun trimNumber(v: Double): String {
+    val rounded = Math.round(v * 100.0) / 100.0
+    return if (rounded == rounded.toLong().toDouble()) rounded.toLong().toString()
+    else rounded.toString()
 }
 
 @Composable

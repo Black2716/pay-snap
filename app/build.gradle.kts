@@ -21,11 +21,27 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+/**
+ * 签名配置来源。
+ *
+ * 先找 signing.properties（模板里的历史名字），再找 keystore.properties
+ * （仓库里实际在用的名字）。两者都放 .gitignore，不在版本库里。
+ *
+ * 早先只读 signing.properties，而文件实际叫 keystore.properties，
+ * 结果 signingConfigs 为空、release 的 signingConfig 是 null，
+ * Gradle 报 BUILD SUCCESSFUL 却**不产出 APK** —— 这是个静默失败，
+ * 只看退出码永远发现不了，必须核对产物文件。
+ */
 val signingProperties = Properties().apply {
-    val file = rootProject.file("signing.properties")
-    if (file.exists()) {
-        file.inputStream().use { load(it) }
-    }
+    listOf("signing.properties", "keystore.properties")
+        .map { rootProject.file(it) }
+        .firstOrNull { it.exists() }
+        ?.inputStream()
+        ?.use { load(it) }
+}
+
+if (signingProperties.isEmpty) {
+    logger.warn("警告：未找到 signing.properties / keystore.properties，release 构建将没有签名，不会产出可安装的 APK")
 }
 
 android {
@@ -36,8 +52,8 @@ android {
         applicationId = "com.black2716.paysnap"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.2.0"
+        versionCode = 18
+        versionName = "1.2.3"
         resourceConfigurations += listOf("zh", "en")
     }
 

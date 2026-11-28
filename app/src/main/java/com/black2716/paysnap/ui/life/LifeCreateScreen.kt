@@ -15,6 +15,7 @@ package com.black2716.paysnap.ui.life
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,7 +26,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -76,6 +80,18 @@ fun LifeCreateScreen(
     }
     var occurredAt by remember { mutableStateOf(System.currentTimeMillis()) }
 
+    // 生活模块有自己的 ViewModel，它的 message 不会被 Root 的 Snackbar 消费，
+    // 所以本页要自己接一个 —— 否则必填校验拦住了保存，用户却看不到为什么。
+    val snackbar = remember { SnackbarHostState() }
+    val msg by viewModel.message.collectAsStateWithLifecycle()
+    LaunchedEffect(msg) {
+        msg?.let {
+            snackbar.showSnackbar(it)
+            viewModel.clearMessage()
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Paper)) {
         TopBar(title = template.template.name, onBack = onDone)
 
@@ -108,5 +124,10 @@ fun LifeCreateScreen(
                 }
             )
         }
+    }
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+        )
     }
 }

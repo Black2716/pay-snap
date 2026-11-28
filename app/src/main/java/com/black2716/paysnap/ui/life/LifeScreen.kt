@@ -43,8 +43,11 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +96,8 @@ fun LifeScreen(
     var pendingDelete by remember { mutableStateOf<Long?>(null) }
     var showCompleted by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
+    // 正在快捷编辑的记录。null = 没开弹层。
+    var quickEditRow by remember { mutableStateOf<BoardRow?>(null) }
 
     val board = remember(records, templates) {
         LifeBoardBuilder.build(
@@ -105,6 +110,17 @@ fun LifeScreen(
     val quickTemplate = templates.firstOrNull { it.template.name == "待办" }
         ?: templates.firstOrNull { it.template.category == "PLAN" }
 
+    // 快速添加的「还缺哪些必填」提示要靠本页自己显示
+    val snackbar = remember { SnackbarHostState() }
+    val msg by viewModel.message.collectAsStateWithLifecycle()
+    LaunchedEffect(msg) {
+        msg?.let {
+            snackbar.showSnackbar(it)
+            viewModel.clearMessage()
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Paper)) {
         TopBar(title = "生活") {
             IconButton(onClick = onOpenCalendar, modifier = Modifier.size(40.dp)) {
@@ -127,11 +143,31 @@ fun LifeScreen(
                 item(key = "quickadd") {
                     QuickAddBar(
                         onSubmit = { text ->
-                            viewModel.createRecord(
-                                templateId = quickTemplate.template.id,
-                                values = mapOf("title" to text),
-                                occurredAt = System.currentTimeMillis()
-                            )
+                            // 标题字段用 role 取，不能硬编码 "title"：
+                            // 自建模板的字段 key 是生成的时间戳（f1699...），
+                            // 写死 "title" 会让标题落在一个不存在的字段上，
+                            // 记录存进去却看不见名字。
+                            val titleKey = com.black2716.paysnap.life.LifeQuickAdd
+                                .titleKey(quickTemplate.fields)
+                            if (titleKey == null) {
+                                viewModel.showMessage("这个模板没有字段，无法快速添加")
+                            } else {
+                                viewModel.createRecord(
+                                    templateId = quickTemplate.template.id,
+                                    values = mapOf(titleKey to text),
+                                    occurredAt = System.currentTimeMillis()
+                                )
+                                // 快速添加只填了标题，其余必填项还空着。
+                                // 静默存下去会产生"看起来记上了、实际缺数据"的记录，
+                                // 所以明确告诉用户还差什么、去哪儿补。
+                                val missing = com.black2716.paysnap.life.LifeQuickAdd
+                                    .missingRequired(quickTemplate.fields, titleKey)
+                                if (missing.isNotEmpty()) {
+                                    viewModel.showMessage(
+                                        "已记下，还缺：" + missing.joinToString("、") + "（点这条补上）"
+                                    )
+                                }
+                            }
                         },
                         onExpand = { showPicker = true }
                     )
@@ -158,7 +194,12 @@ fun LifeScreen(
                         canComplete = false,
                         onOpen = { onOpenRecord(row.record.id) },
                         onComplete = {},
-                        onDelete = { pendingDelete = row.record.id }
+                        onDelete = { pendingDelete = row.record.id },
+                        onQuickEdit = if (canQuickEdit(templates, row.templateId)) {
+                            { quickEditRow = row }
+                        } else {
+                            null
+                        }
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -173,7 +214,12 @@ fun LifeScreen(
                         canComplete = hasDoneField(templates, row.templateId),
                         onOpen = { onOpenRecord(row.record.id) },
                         onComplete = { toggle(row, templates, viewModel) },
-                        onDelete = { pendingDelete = row.record.id }
+                        onDelete = { pendingDelete = row.record.id },
+                        onQuickEdit = if (canQuickEdit(templates, row.templateId)) {
+                            { quickEditRow = row }
+                        } else {
+                            null
+                        }
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -188,7 +234,12 @@ fun LifeScreen(
                         canComplete = hasDoneField(templates, row.templateId),
                         onOpen = { onOpenRecord(row.record.id) },
                         onComplete = { toggle(row, templates, viewModel) },
-                        onDelete = { pendingDelete = row.record.id }
+                        onDelete = { pendingDelete = row.record.id },
+                        onQuickEdit = if (canQuickEdit(templates, row.templateId)) {
+                            { quickEditRow = row }
+                        } else {
+                            null
+                        }
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -227,7 +278,12 @@ fun LifeScreen(
                             canComplete = true,
                             onOpen = { onOpenRecord(row.record.id) },
                             onComplete = { toggle(row, templates, viewModel) },
-                            onDelete = { pendingDelete = row.record.id }
+                            onDelete = { pendingDelete = row.record.id },
+                            onQuickEdit = if (canQuickEdit(templates, row.templateId)) {
+                                { quickEditRow = row }
+                            } else {
+                                null
+                            }
                         )
                         Spacer(Modifier.height(8.dp))
                     }
@@ -235,6 +291,48 @@ fun LifeScreen(
             }
 
             item { Spacer(Modifier.height(90.dp)) }
+        }
+    }
+
+    quickEditRow?.let { row ->
+        val tpl = templates.firstOrNull { it.template.id == row.templateId }
+        if (tpl == null) {
+            quickEditRow = null
+        } else {
+            LifeQuickEditSheet(
+                templateName = row.templateName,
+                fields = tpl.fields,
+                values = com.black2716.paysnap.life.LifeFieldCodec
+                    .decodeValues(row.record.values),
+                onCommit = { key, value ->
+                    // 每改一个键就写回一次：中途关掉弹层也不会白改。
+                    // 业务时间保持原值，改内容不该改变「这是哪一天记的」。
+                    viewModel.updateRecord(
+                        record = row.record,
+                        values = com.black2716.paysnap.life.LifeQuickEdit
+                            .patch(com.black2716.paysnap.life.LifeFieldCodec
+                                .decodeValues(row.record.values), key, value),
+                        occurredAt = row.record.occurredAt
+                    )
+                    // 本地这行也要跟上，否则连续改两个字段时第二个会覆盖第一个
+                    quickEditRow = row.copy(
+                        record = row.record.copy(
+                            values = com.black2716.paysnap.life.LifeFieldCodec.encodeValues(
+                                com.black2716.paysnap.life.LifeQuickEdit.patch(
+                                    com.black2716.paysnap.life.LifeFieldCodec
+                                        .decodeValues(row.record.values), key, value
+                                )
+                            )
+                        )
+                    )
+                },
+                onDismiss = { quickEditRow = null },
+                onOpenDetail = {
+                    val id = row.record.id
+                    quickEditRow = null
+                    onOpenRecord(id)
+                }
+            )
         }
     }
 
@@ -246,6 +344,13 @@ fun LifeScreen(
                 showPicker = false
                 onCreate(id)
             }
+        )
+    }
+
+        // SnackbarHost 必须在 Box 作用域内才能用 Modifier.align
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
 
@@ -263,6 +368,15 @@ fun LifeScreen(
         )
     }
 }
+
+/**
+ * 这条记录有没有可快捷改的字段。
+ *
+ * 没有就不显示「改」按钮 —— 点进去发现弹层里空着，比没有入口更糟。
+ */
+private fun canQuickEdit(templates: List<LifeViewModel.TemplateUi>, templateId: Long): Boolean =
+    templates.firstOrNull { it.template.id == templateId }
+        ?.fields?.let { com.black2716.paysnap.life.LifeQuickEdit.editable(it).isNotEmpty() } == true
 
 private fun hasDoneField(templates: List<LifeViewModel.TemplateUi>, templateId: Long): Boolean =
     templates.firstOrNull { it.template.id == templateId }
@@ -283,8 +397,11 @@ private fun BoardRowItem(
     canComplete: Boolean,
     onOpen: () -> Unit,
     onComplete: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onQuickEdit: (() -> Unit)? = null
 ) {
+    // trailing 只在真的有东西可改时才出现
+    val quickEdit = onQuickEdit
     val overdue = row.dueDate != null &&
         row.dueDate.isBefore(java.time.LocalDate.now()) && !row.done
     LifeSwipeRow(
@@ -300,7 +417,23 @@ private fun BoardRowItem(
             progress = row.progress,
             done = row.done,
             danger = overdue,
-            onClick = onOpen
+            onClick = onOpen,
+            // 右侧「改」入口：只在这条记录的模板有可快捷改的字段时出现。
+            // 没有入口比点进去发现空弹层好 —— 后者是在浪费用户一次点击。
+            trailing = quickEdit?.let { tap ->
+                {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AmberSoft)
+                            .clickable(onClick = tap)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("改", fontSize = 12.sp, color = Ink, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
         )
     }
 }

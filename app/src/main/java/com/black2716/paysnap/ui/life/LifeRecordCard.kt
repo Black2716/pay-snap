@@ -62,7 +62,9 @@ fun LifeRecordCard(
     progress: Float? = null,
     done: Boolean = false,
     danger: Boolean = false,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    /** 右侧附加操作（内联快捷编辑入口）。默认没有，日历页这类调用处不用改。 */
+    trailing: (@Composable () -> Unit)? = null
 ) {
     val shape = RoundedCornerShape(18.dp)
     Row(
@@ -125,6 +127,10 @@ fun LifeRecordCard(
                 Spacer(Modifier.height(7.dp))
                 LifeTrackBar(fraction = progress, done = done)
             }
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
+            trailing()
         }
     }
 }

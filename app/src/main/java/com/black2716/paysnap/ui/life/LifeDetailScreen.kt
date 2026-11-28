@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -64,7 +65,8 @@ import com.black2716.paysnap.ui.theme.Paper
 fun LifeDetailScreen(
     viewModel: LifeViewModel,
     recordId: Long,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onEdit: () -> Unit = {}
 ) {
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     val records by viewModel.records.collectAsStateWithLifecycle()
@@ -92,6 +94,15 @@ fun LifeDetailScreen(
 
     Column(Modifier.fillMaxSize().background(Paper)) {
         TopBar(title = template?.template?.name ?: "详情", onBack = onBack) {
+            // 编辑放在删除左边：删除是不可逆的破坏性操作，不该占最顺手的位置
+            IconButton(onClick = onEdit, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    Icons.Rounded.Edit,
+                    contentDescription = "编辑",
+                    tint = InkSoft,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
             IconButton(onClick = { confirmDelete = true }, modifier = Modifier.size(40.dp)) {
                 Icon(
                     Icons.Rounded.DeleteOutline,

@@ -1,11 +1,11 @@
 {
-  "version": "1.2.0",
-  "notes": "生活模块上线：看板式主页、月历、统计、模板管理。同时修复短信自动记账在国产 ROM 上收不到广播的问题。",
-  "apk": "https://github.com/Black2716/pay-snap/releases/download/v1.2.0/pay-snap-v1.2.0.apk",
+  "version": "1.2.3",
+  "notes": "生活模块新增内联快捷编辑（卡片右侧「改」，评分点星/待办打勾/优先级/金额直接改，改一个存一次）；统计页改为读字段（金额累计、数值汇总、评分五档分布与均值、完成率、选项占比）；修复升级后内置模板「倒计时 / 生日」不补插的问题。",
+  "apk": "https://github.com/Black2716/pay-snap/releases/download/v1.2.3/pay-snap-v1.2.3.apk",
   "mirrors": [
-    "https://gh-proxy.com/https://github.com/Black2716/pay-snap/releases/download/v1.2.0/pay-snap-v1.2.0.apk",
-    "https://ghfast.top/https://github.com/Black2716/pay-snap/releases/download/v1.2.0/pay-snap-v1.2.0.apk",
-    "https://github.moeyy.xyz/https://github.com/Black2716/pay-snap/releases/download/v1.2.0/pay-snap-v1.2.0.apk"
+    "https://gh-proxy.com/https://github.com/Black2716/pay-snap/releases/download/v1.2.3/pay-snap-v1.2.3.apk",
+    "https://ghfast.top/https://github.com/Black2716/pay-snap/releases/download/v1.2.3/pay-snap-v1.2.3.apk",
+    "https://github.moeyy.xyz/https://github.com/Black2716/pay-snap/releases/download/v1.2.3/pay-snap-v1.2.3.apk"
   ],
-  "sha256": "806738812e086f95824bd6c4b6d0001847bbc05d0c560bc2549708490fbd3354"
+  "sha256": "c59f8566ca16067a4cdb864ecbbe8df8a7bd450153716e3fd5de1067521ee2e3"
 }

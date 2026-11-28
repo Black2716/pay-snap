@@ -48,6 +48,14 @@ object NavRoutes {
     const val LIFE_CREATE = "life_create?templateId={templateId}"
     const val ARG_LIFE_TEMPLATE_ID = "templateId"
 
+    /** 编辑生活记录：只传 id，页面自己查库装配。 */
+    const val LIFE_EDIT = "life_edit?recordId={recordId}"
+
+    /** 编辑页的记录 id 参数名。 */
+    const val ARG_LIFE_EDIT_ID = "recordId"
+
+    fun lifeEdit(recordId: Long): String = "life_edit?recordId=$recordId"
+
     /** 生活模块月度回顾（只读）。 */
     const val LIFE_REVIEW = "life_review"
 

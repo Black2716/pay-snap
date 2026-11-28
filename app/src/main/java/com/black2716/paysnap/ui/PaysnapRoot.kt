@@ -319,6 +319,25 @@ private fun PaysnapMain(
                         onBack = { navController.popBackStack() }
                     )
                 }
+                composable(
+                    NavRoutes.LIFE_EDIT,
+                    arguments = listOf(navArgument(NavRoutes.ARG_LIFE_EDIT_ID) {
+                        type = NavType.LongType; defaultValue = 0L
+                    })
+                ) { entry ->
+                    val lifeVm: LifeViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                LifeViewModel((lifeContext.applicationContext as PaysnapApp).container.lifeDao)
+                            }
+                        }
+                    )
+                    com.black2716.paysnap.ui.life.LifeEditScreen(
+                        viewModel = lifeVm,
+                        recordId = entry.arguments?.getLong(NavRoutes.ARG_LIFE_EDIT_ID) ?: 0L,
+                        onDone = { navController.popBackStack() }
+                    )
+                }
                 composable(NavRoutes.LIFE_REVIEW) {
                     val lifeVm: LifeViewModel = viewModel(
                         factory = viewModelFactory {
@@ -348,7 +367,12 @@ private fun PaysnapMain(
                     LifeDetailScreen(
                         viewModel = lifeVm,
                         recordId = entry.arguments?.getLong(NavRoutes.ARG_LIFE_RECORD_ID) ?: 0L,
-                        onBack = { navController.popBackStack() }
+                        onBack = { navController.popBackStack() },
+                        onEdit = {
+                            navController.navigate(
+                                NavRoutes.lifeEdit(entry.arguments?.getLong(NavRoutes.ARG_LIFE_RECORD_ID) ?: 0L)
+                            )
+                        }
                     )
                 }
                 composable(
