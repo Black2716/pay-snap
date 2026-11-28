@@ -1,11 +1,11 @@
 {
-  "version": "1.0.10",
-  "notes": "新增无障碍悬浮窗通道：国产 ROM 上不再受「后台弹出界面」限制；悬浮窗挂载失败 2.5 秒内自动退回通知；设置页可直接跳转无障碍服务开关。",
-  "apk": "https://github.com/Black2716/pay-snap/releases/download/v1.0.10/pay-snap-v1.0.10.apk",
+  "version": "1.2.0",
+  "notes": "生活模块上线：看板式主页、月历、统计、模板管理。同时修复短信自动记账在国产 ROM 上收不到广播的问题。",
+  "apk": "https://github.com/Black2716/pay-snap/releases/download/v1.2.0/pay-snap-v1.2.0.apk",
   "mirrors": [
-    "https://gh-proxy.com/https://github.com/Black2716/pay-snap/releases/download/v1.0.10/pay-snap-v1.0.10.apk",
-    "https://ghfast.top/https://github.com/Black2716/pay-snap/releases/download/v1.0.10/pay-snap-v1.0.10.apk",
-    "https://github.moeyy.xyz/https://github.com/Black2716/pay-snap/releases/download/v1.0.10/pay-snap-v1.0.10.apk"
+    "https://gh-proxy.com/https://github.com/Black2716/pay-snap/releases/download/v1.2.0/pay-snap-v1.2.0.apk",
+    "https://ghfast.top/https://github.com/Black2716/pay-snap/releases/download/v1.2.0/pay-snap-v1.2.0.apk",
+    "https://github.moeyy.xyz/https://github.com/Black2716/pay-snap/releases/download/v1.2.0/pay-snap-v1.2.0.apk"
   ],
-  "sha256": "1b62e8daf34c902926fe9a874755d23c8333c67340b94f38a28c8d5fa31703a0"
+  "sha256": "806738812e086f95824bd6c4b6d0001847bbc05d0c560bc2549708490fbd3354"
 }
