@@ -102,6 +102,14 @@ fun LifeStatsScreen(
     val weekCounts = last7.map { d -> dates.count { it == d } }
     val weekMax = weekCounts.maxOrNull()?.coerceAtLeast(1) ?: 1
 
+    // 本月 / 上月 对比
+    val monthStart = today.withDayOfMonth(1)
+    val lastMonthStart = monthStart.minusMonths(1)
+    val thisMonthCount = dates.count { !it.isBefore(monthStart) }
+    val lastMonthCount = dates.count { !it.isBefore(lastMonthStart) && it.isBefore(monthStart) }
+    val thisMonthActive = dates.filter { !it.isBefore(monthStart) }.distinct().size
+    val lastMonthActive = dates.filter { !it.isBefore(lastMonthStart) && it.isBefore(monthStart) }.distinct().size
+
     // 近 12 周热力：按周分行，每行 7 天
     val heatDays = (83 downTo 0).map { today.minusDays(it.toLong()) }
     val heatCounts = heatDays.map { d -> dates.count { it == d } }
@@ -137,6 +145,20 @@ fun LifeStatsScreen(
                     MetricChip("连续", "${streak}天", Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
+            }
+
+            // ---------- 本月 vs 上月 ----------
+            item {
+                AppCard(Modifier.fillMaxWidth()) {
+                    Column {
+                        Text("本月 vs 上月", fontSize = 12.sp, color = InkFaint)
+                        Spacer(Modifier.height(10.dp))
+                        CompareRow("记录数", thisMonthCount, lastMonthCount)
+                        Spacer(Modifier.height(8.dp))
+                        CompareRow("活跃天数", thisMonthActive, lastMonthActive)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
             }
 
             // ---------- 近 7 天 ----------
@@ -254,6 +276,47 @@ fun LifeStatsScreen(
                 Spacer(Modifier.height(20.dp))
             }
         }
+    }
+}
+
+/**
+ * 一行环比。
+ *
+ * 三个信息缺一不可：本月值、变化量、方向。
+ * 只给"↑12"用户不知道基数是多少；只给基数用户不知道比上月好还是差。
+ *
+ * 变化为 0 时不显示箭头 —— "↑0" 读起来像出了什么问题。
+ */
+@Composable
+private fun CompareRow(label: String, current: Int, previous: Int) {
+    val delta = current - previous
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontSize = 13.sp, color = InkSoft, modifier = Modifier.width(72.dp))
+        Text(
+            text = current.toString(),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Ink
+        )
+        Spacer(Modifier.width(8.dp))
+        when {
+            delta > 0 -> Text(
+                text = "↑$delta",
+                fontSize = 12.sp,
+                color = com.black2716.paysnap.ui.theme.Income
+            )
+            delta < 0 -> Text(
+                text = "↓${-delta}",
+                fontSize = 12.sp,
+                color = com.black2716.paysnap.ui.theme.Danger
+            )
+            else -> Text("持平", fontSize = 12.sp, color = InkFaint)
+        }
+        Spacer(Modifier.weight(1f))
+        Text("上月 $previous", fontSize = 12.sp, color = InkFaint)
     }
 }
 

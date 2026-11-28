@@ -23,6 +23,16 @@ object Changelog {
 
     val entries = listOf(
         ChangelogEntry(
+            version = "1.2.0",
+            date = "2026-11-28",
+            changes = listOf(
+                "生活模块：主页改为看板分区（逾期 / 今天 / 待安排 / 已完成）",
+                "生活模块：左滑删除、右滑标记完成",
+                "生活模块：新增月历视图与统计页（近 7 天、热力、占比、环比）",
+                "生活模块：支持自建模板与字段编辑"
+            )
+        ),
+        ChangelogEntry(
             version = "1.1.0",
             date = "2026-11-28",
             changes = listOf(

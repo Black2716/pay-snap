@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -83,7 +84,8 @@ fun LifeScreen(
     onOpenRecord: (Long) -> Unit,
     onCreate: (Long) -> Unit,
     onOpenCalendar: () -> Unit = {},
-    onOpenStats: () -> Unit = {}
+    onOpenStats: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {}
 ) {
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     val records by viewModel.records.collectAsStateWithLifecycle()
@@ -107,6 +109,9 @@ fun LifeScreen(
         TopBar(title = "生活") {
             IconButton(onClick = onOpenCalendar, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Rounded.CalendarMonth, contentDescription = "日历", tint = InkSoft, modifier = Modifier.size(20.dp))
+            }
+            IconButton(onClick = onOpenTemplates, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Rounded.Tune, contentDescription = "模板管理", tint = InkSoft, modifier = Modifier.size(20.dp))
             }
             IconButton(onClick = onOpenStats, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Rounded.Insights, contentDescription = "统计", tint = InkSoft, modifier = Modifier.size(20.dp))

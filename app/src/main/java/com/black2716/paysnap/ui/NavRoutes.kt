@@ -57,6 +57,17 @@ object NavRoutes {
     /** 生活模块统计（趋势 / 热力 / 占比）。 */
     const val LIFE_STATS = "life_stats"
 
+    /** 生活模板管理。 */
+    const val LIFE_TEMPLATES = "life_templates"
+
+    /** 模板字段编辑：templateId = 0 表示新建。 */
+    const val LIFE_TEMPLATE_EDIT = "life_template_edit?templateId={templateId}"
+
+    /** 编辑页的 templateId 参数名。与新建记录页同名但不同路由，复用同一个参数键即可。 */
+    const val ARG_EDIT_TEMPLATE_ID = "templateId"
+
+    fun lifeTemplateEdit(templateId: Long): String = "life_template_edit?templateId=$templateId"
+
     fun lifeDetail(recordId: Long): String = "life_detail?recordId=$recordId"
     fun lifeCreate(templateId: Long): String = "life_create?templateId=$templateId"
 

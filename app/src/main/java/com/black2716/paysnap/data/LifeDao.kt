@@ -40,6 +40,12 @@ interface LifeDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTemplates(items: List<LifeTemplate>): List<Long>
 
+    @Insert
+    suspend fun insertTemplate(item: LifeTemplate): Long
+
+    @Query("SELECT * FROM life_templates WHERE id = :id LIMIT 1")
+    suspend fun templateById(id: Long): LifeTemplate?
+
     @Update
     suspend fun updateTemplate(item: LifeTemplate)
 

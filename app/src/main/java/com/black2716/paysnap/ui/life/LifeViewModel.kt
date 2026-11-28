@@ -165,6 +165,82 @@ class LifeViewModel(private val dao: LifeDao) : ViewModel() {
         }
     }
 
+    // ---------- 模板管理 ----------
+
+    /**
+     * 新建自建模板。
+     *
+     * builtIn 固定为 false —— 内置模板由种子数据维护，
+     * 允许用户"另存为自建"再改，但绝不把用户的改动写回内置模板。
+     */
+    fun createTemplate(
+        name: String,
+        category: String,
+        fields: List<LifeFieldConfig>
+    ) {
+        if (name.isBlank() || fields.isEmpty()) {
+            _message.value = "名称和至少一个字段是必需的"
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                dao.insertTemplate(
+                    LifeTemplate(
+                        name = name.trim(),
+                        category = category,
+                        icon = "custom",
+                        fieldsConfig = LifeFieldCodec.encodeFields(fields),
+                        builtIn = false,
+                        enabled = true,
+                        // 排在所有内置模板之后
+                        sortOrder = 100 + (dao.templateCount())
+                    )
+                )
+            }.onFailure { _message.value = "创建失败：${it.message}" }
+        }
+    }
+
+    /** 修改模板的字段配置（内置模板也可改字段，但保留 builtIn 标记）。 */
+    fun updateTemplateFields(template: LifeTemplate, fields: List<LifeFieldConfig>) {
+        viewModelScope.launch {
+            runCatching {
+                dao.updateTemplate(template.copy(fieldsConfig = LifeFieldCodec.encodeFields(fields)))
+            }.onFailure { _message.value = "保存失败：${it.message}" }
+        }
+    }
+
+    /**
+     * 删除模板。
+     *
+     * 只有自建模板可删；删模板**不删它的记录** ——
+     * 记录失去了模板会变成孤儿（详情页显示"记录不存在"），
+     * 所以界面必须先确认该模板下没有记录。这里再挡一次。
+     */
+    fun deleteTemplate(template: LifeTemplate) {
+        if (template.builtIn) {
+            _message.value = "内置模板不可删除"
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val count = dao.recordsOfTemplate(template.id).size
+                if (count > 0) {
+                    _message.value = "这个模板下还有 $count 条记录，先删记录再删模板"
+                } else {
+                    dao.deleteCustomTemplate(template.id)
+                }
+            }.onFailure { _message.value = "删除失败：${it.message}" }
+        }
+    }
+
+    /** 切换模板启用状态。 */
+    fun toggleTemplate(template: LifeTemplate) {
+        viewModelScope.launch {
+            runCatching { dao.updateTemplate(template.copy(enabled = !template.enabled)) }
+                .onFailure { _message.value = "操作失败：${it.message}" }
+        }
+    }
+
     /** 某模板的连续打卡天数（打卡类记录用）。 */
     suspend fun streakOf(templateId: Long, todayEpochDay: Long): Int {
         val days = runCatching { dao.recordsOfTemplate(templateId) }.getOrDefault(emptyList())

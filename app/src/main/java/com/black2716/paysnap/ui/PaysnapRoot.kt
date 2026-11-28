@@ -255,7 +255,8 @@ private fun PaysnapMain(
                         onOpenRecord = { navController.navigate(NavRoutes.lifeDetail(it)) },
                         onCreate = { navController.navigate(NavRoutes.lifeCreate(it)) },
                         onOpenCalendar = { navController.navigate(NavRoutes.LIFE_CALENDAR) },
-                        onOpenStats = { navController.navigate(NavRoutes.LIFE_STATS) }
+                        onOpenStats = { navController.navigate(NavRoutes.LIFE_STATS) },
+                        onOpenTemplates = { navController.navigate(NavRoutes.LIFE_TEMPLATES) }
                     )
                 }
                 composable(NavRoutes.LIFE_CALENDAR) {
@@ -270,6 +271,39 @@ private fun PaysnapMain(
                         viewModel = lifeVm,
                         onOpenRecord = { navController.navigate(NavRoutes.lifeDetail(it)) },
                         onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(NavRoutes.LIFE_TEMPLATES) {
+                    val lifeVm: LifeViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                LifeViewModel((lifeContext.applicationContext as PaysnapApp).container.lifeDao)
+                            }
+                        }
+                    )
+                    com.black2716.paysnap.ui.life.LifeTemplateManageScreen(
+                        viewModel = lifeVm,
+                        onEditFields = { navController.navigate(NavRoutes.lifeTemplateEdit(it)) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(
+                    NavRoutes.LIFE_TEMPLATE_EDIT,
+                    arguments = listOf(navArgument(NavRoutes.ARG_EDIT_TEMPLATE_ID) {
+                        type = NavType.LongType; defaultValue = 0L
+                    })
+                ) { entry ->
+                    val lifeVm: LifeViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                LifeViewModel((lifeContext.applicationContext as PaysnapApp).container.lifeDao)
+                            }
+                        }
+                    )
+                    com.black2716.paysnap.ui.life.LifeTemplateEditScreen(
+                        viewModel = lifeVm,
+                        templateId = entry.arguments?.getLong(NavRoutes.ARG_EDIT_TEMPLATE_ID) ?: 0L,
+                        onDone = { navController.popBackStack() }
                     )
                 }
                 composable(NavRoutes.LIFE_STATS) {
