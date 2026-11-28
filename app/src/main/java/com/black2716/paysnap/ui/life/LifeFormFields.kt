@@ -25,7 +25,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +63,7 @@ import com.black2716.paysnap.ui.theme.Line
  * 而不是对每个字段写 if-else。加一种字段类型只需在契约表里加一行，
  * 表单、详情、卡片三处自动跟上。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LifeFieldInput(
     field: LifeFieldConfig,
@@ -144,9 +154,11 @@ fun LifeFieldInput(
             }
 
             com.black2716.paysnap.life.LifeInputKind.DATE_PICKER -> {
-                // 简化实现：直接输入 epochDay 对用户不友好，这里用"今天/昨天/自定义"三个快捷项。
-                // 完整日历选择器留作后续 —— 先保证数据链路通，再优化交互。
+                // 快捷项 + 完整日历。快捷项解决 90% 的场景（今天/昨天/前天），
+                // 其余走 Material3 的 DatePicker —— 自己画日历容易在跨月、闰年上出错。
+                var showPicker by remember { mutableStateOf(false) }
                 val current = value.toLongOrNull()
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0L to "今天", -1L to "昨天", -2L to "前天").forEach { (offset, label) ->
                         val day = java.time.LocalDate.now().plusDays(offset).toEpochDay()
@@ -158,11 +170,53 @@ fun LifeFieldInput(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(if (on) Amber else Card)
-                                .clickable {
-                                    onChange((day * 86_400_000L).toString())
-                                }
+                                .clickable { onChange((day * 86_400_000L).toString()) }
                                 .padding(horizontal = 12.dp, vertical = 7.dp)
                         )
+                    }
+                    // 已有值但不在三个快捷项里时，显示实际日期
+                    val custom = current != null && run {
+                        val d = current / 86_400_000L
+                        d != java.time.LocalDate.now().toEpochDay() &&
+                            d != java.time.LocalDate.now().minusDays(1).toEpochDay() &&
+                            d != java.time.LocalDate.now().minusDays(2).toEpochDay()
+                    }
+                    Text(
+                        text = if (custom) LifeValueFormatter.formatDate(current!!) else "选日期",
+                        fontSize = 13.sp,
+                        color = if (custom) Ink else InkSoft,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (custom) Amber else Card)
+                            .clickable { showPicker = true }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+
+                if (showPicker) {
+                    val state = rememberDatePickerState(
+                        initialSelectedDateMillis = current ?: System.currentTimeMillis()
+                    )
+                    DatePickerDialog(
+                        onDismissRequest = { showPicker = false },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                // Material3 返回的是 UTC 当日 0 点；用 epochDay 换算到本地日，
+                                // 否则东八区会把"今天"记成昨天。
+                                val millis = state.selectedDateMillis
+                                if (millis != null) {
+                                    val day = java.time.Instant.ofEpochMilli(millis)
+                                        .atZone(java.time.ZoneOffset.UTC).toLocalDate().toEpochDay()
+                                    onChange((day * 86_400_000L).toString())
+                                }
+                                showPicker = false
+                            }) { Text("确定") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showPicker = false }) { Text("取消") }
+                        }
+                    ) {
+                        DatePicker(state = state)
                     }
                 }
             }

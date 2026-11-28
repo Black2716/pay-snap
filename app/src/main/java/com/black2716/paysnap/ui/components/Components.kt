@@ -162,17 +162,16 @@ fun QianBottomBar(
             ) {
                 BottomItem(
                     NavRoutes.HOME,
-                    "明细",
+                    "首页",
                     Icons.AutoMirrored.Rounded.ReceiptLong,
                     selectedRoute,
                     onSelect
                 )
                 BottomItem(NavRoutes.LIFE, "生活", Icons.Rounded.Spa, selectedRoute, onSelect)
-                BottomItem(NavRoutes.CHARTS, "图表", Icons.Rounded.PieChart, selectedRoute, onSelect)
                 Spacer(Modifier.weight(1f))
                 BottomItem(
                     NavRoutes.ASSETS,
-                    "资产",
+                    "记账",
                     Icons.Rounded.AccountBalanceWallet,
                     selectedRoute,
                     onSelect

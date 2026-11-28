@@ -33,7 +33,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -73,7 +75,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun LifeScreen(
     viewModel: LifeViewModel,
     onOpenRecord: (Long) -> Unit,
-    onCreate: (Long) -> Unit
+    onCreate: (Long) -> Unit,
+    onOpenReview: () -> Unit = {}
 ) {
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     val records by viewModel.records.collectAsStateWithLifecycle()
@@ -83,7 +86,16 @@ fun LifeScreen(
             .fillMaxSize()
             .background(Paper)
     ) {
-        TopBar(title = "生活")
+        TopBar(title = "生活") {
+            IconButton(onClick = onOpenReview, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Rounded.Insights,
+                    contentDescription = "上月回顾",
+                    tint = InkSoft,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
 
         if (templates.isEmpty()) {
             EmptyState(

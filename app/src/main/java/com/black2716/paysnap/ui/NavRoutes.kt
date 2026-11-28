@@ -48,6 +48,9 @@ object NavRoutes {
     const val LIFE_CREATE = "life_create?templateId={templateId}"
     const val ARG_LIFE_TEMPLATE_ID = "templateId"
 
+    /** 生活模块月度回顾（只读）。 */
+    const val LIFE_REVIEW = "life_review"
+
     fun lifeDetail(recordId: Long): String = "life_detail?recordId=$recordId"
     fun lifeCreate(templateId: Long): String = "life_create?templateId=$templateId"
 
@@ -62,5 +65,15 @@ object NavRoutes {
     fun record(txnId: Long? = null): String = "record?txnId=${txnId ?: NEW_TXN_ID}"
 
     /** 底部导航（根级页面）集合，用于决定是否显示底栏与系统导航栏内边距。 */
+    /**
+     * 底部导航的四个页签。
+     *
+     * 图表与资产不再是页签（四项更清爽），但仍在 [ROOT] 里 ——
+     * 它们从首页跳进去，属于同一层级，进去后底栏应该继续显示，
+     * 否则用户会以为"跳出了主界面"。
+     */
+    val TABS: Set<String> = setOf(HOME, LIFE, ASSETS, PROFILE)
+
+    /** 根级页面：显示底栏并自行处理导航栏内边距。 */
     val ROOT: Set<String> = setOf(HOME, LIFE, CHARTS, ASSETS, PROFILE)
 }

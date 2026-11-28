@@ -235,7 +235,9 @@ private fun PaysnapMain(
                         viewModel = viewModel,
                         onEditTxn = { navController.navigate(NavRoutes.record(it)) },
                         onOpenInbox = { navController.navigate(NavRoutes.INBOX) },
-                        onManageBooks = { navController.navigate(NavRoutes.BOOKS) }
+                        onManageBooks = { navController.navigate(NavRoutes.BOOKS) },
+                        onOpenCharts = { navController.navigate(NavRoutes.CHARTS) },
+                        onOpenAssets = { navController.navigate(NavRoutes.ASSETS) }
                     )
                 }
                 // 生活模块：列表 → 详情 / 新建。
@@ -251,7 +253,21 @@ private fun PaysnapMain(
                     LifeScreen(
                         viewModel = lifeVm,
                         onOpenRecord = { navController.navigate(NavRoutes.lifeDetail(it)) },
-                        onCreate = { navController.navigate(NavRoutes.lifeCreate(it)) }
+                        onCreate = { navController.navigate(NavRoutes.lifeCreate(it)) },
+                        onOpenReview = { navController.navigate(NavRoutes.LIFE_REVIEW) }
+                    )
+                }
+                composable(NavRoutes.LIFE_REVIEW) {
+                    val lifeVm: LifeViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                LifeViewModel((lifeContext.applicationContext as PaysnapApp).container.lifeDao)
+                            }
+                        }
+                    )
+                    com.black2716.paysnap.ui.life.LifeReviewScreen(
+                        viewModel = lifeVm,
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable(

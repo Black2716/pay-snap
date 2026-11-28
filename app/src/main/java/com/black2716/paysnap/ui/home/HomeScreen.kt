@@ -36,6 +36,9 @@ import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -87,7 +90,10 @@ fun HomeScreen(
     viewModel: AppViewModel,
     onEditTxn: (Long) -> Unit,
     onOpenInbox: () -> Unit,
-    onManageBooks: () -> Unit
+    onManageBooks: () -> Unit,
+    // 图表与资产不再是底部页签，改从首页顶栏进入。
+    onOpenCharts: () -> Unit = {},
+    onOpenAssets: () -> Unit = {}
 ) {
     val book by viewModel.currentBook.collectAsStateWithLifecycle()
     val books by viewModel.books.collectAsStateWithLifecycle()
@@ -116,7 +122,9 @@ fun HomeScreen(
                 onNextMonth = viewModel::nextMonth,
                 onCurrentMonth = viewModel::goToCurrentMonth,
                 onOpenBooks = { showBooks = true },
-                onOpenInbox = onOpenInbox
+                onOpenInbox = onOpenInbox,
+                onOpenCharts = onOpenCharts,
+                onOpenAssets = onOpenAssets
             )
         }
 
@@ -204,7 +212,9 @@ private fun HomeHeader(
     onNextMonth: () -> Unit,
     onCurrentMonth: () -> Unit,
     onOpenBooks: () -> Unit,
-    onOpenInbox: () -> Unit
+    onOpenInbox: () -> Unit,
+    onOpenCharts: () -> Unit = {},
+    onOpenAssets: () -> Unit = {}
 ) {
     Column(Modifier.padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(4.dp))
@@ -242,6 +252,23 @@ private fun HomeHeader(
                         modifier = Modifier.size(20.dp)
                     )
                 }
+            }
+            // 图表 / 资产入口。原先它们是底部页签，收起后放在这里。
+            IconButton(onClick = onOpenCharts, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    Icons.Rounded.PieChart,
+                    contentDescription = "图表",
+                    tint = InkSoft,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            IconButton(onClick = onOpenAssets, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    Icons.Rounded.AccountBalanceWallet,
+                    contentDescription = "资产",
+                    tint = InkSoft,
+                    modifier = Modifier.size(20.dp)
+                )
             }
             InboxButton(pendingCount, onOpenInbox)
         }
