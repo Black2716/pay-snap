@@ -23,6 +23,24 @@ object Changelog {
 
     val entries = listOf(
         ChangelogEntry(
+            version = "1.1.0",
+            date = "2026-11-28",
+            changes = listOf(
+                "新增「生活」模块：存钱计划、待办、倒计时、生日、打卡、心情",
+                "模板驱动：一种生活工具就是一条模板 + 一份字段配置，以后加工具不用升级数据库",
+                "底部导航调整为五项：明细 / 生活 / 图表 / 资产 / 我的",
+                "生活记录支持进度条与派生值（还差多少、已完成百分比、连续天数）"
+            )
+        ),
+        ChangelogEntry(
+            version = "1.0.11",
+            date = "2026-11-28",
+            changes = listOf(
+                "修复短信自动记账在国产 ROM 上完全收不到广播的问题",
+                "短信解析失败不再静默丢弃，可在诊断页看到原文与失败原因"
+            )
+        ),
+        ChangelogEntry(
             version = "1.0.9",
             date = "2026-11-27",
             changes = listOf(

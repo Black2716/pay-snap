@@ -57,6 +57,14 @@ import com.black2716.paysnap.ui.diagnostics.DiagnosticsScreen
 import com.black2716.paysnap.ui.home.HomeScreen
 import com.black2716.paysnap.ui.importer.ImportScreen
 import com.black2716.paysnap.ui.inbox.InboxScreen
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.black2716.paysnap.PaysnapApp
+import com.black2716.paysnap.ui.life.LifeCreateScreen
+import com.black2716.paysnap.ui.life.LifeDetailScreen
+import com.black2716.paysnap.ui.life.LifeScreen
+import com.black2716.paysnap.ui.life.LifeViewModel
 import com.black2716.paysnap.ui.onboarding.OnboardingScreen
 import com.black2716.paysnap.ui.profile.ProfileScreen
 import com.black2716.paysnap.ui.record.RecordScreen
@@ -208,6 +216,10 @@ private fun PaysnapMain(
                 .padding(padding)
                 .statusBarsPadding()
         ) {
+            // 生活模块的三个页面都要从 AppContainer 取 lifeDao。
+            // 在 NavHost 外取一次，避免每个 composable 里各写一遍 LocalContext.current。
+            val lifeContext = LocalContext.current
+
             NavHost(
                 navController = navController,
                 startDestination = NavRoutes.HOME,
@@ -224,6 +236,60 @@ private fun PaysnapMain(
                         onEditTxn = { navController.navigate(NavRoutes.record(it)) },
                         onOpenInbox = { navController.navigate(NavRoutes.INBOX) },
                         onManageBooks = { navController.navigate(NavRoutes.BOOKS) }
+                    )
+                }
+                // 生活模块：列表 → 详情 / 新建。
+                // 详情只传 id，页面自己查库装配（与账目的 record?txnId= 保持一致）。
+                composable(NavRoutes.LIFE) {
+                    val lifeVm: LifeViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                LifeViewModel((lifeContext.applicationContext as PaysnapApp).container.lifeDao)
+                            }
+                        }
+                    )
+                    LifeScreen(
+                        viewModel = lifeVm,
+                        onOpenRecord = { navController.navigate(NavRoutes.lifeDetail(it)) },
+                        onCreate = { navController.navigate(NavRoutes.lifeCreate(it)) }
+                    )
+                }
+                composable(
+                    NavRoutes.LIFE_DETAIL,
+                    arguments = listOf(navArgument(NavRoutes.ARG_LIFE_RECORD_ID) {
+                        type = NavType.LongType; defaultValue = 0L
+                    })
+                ) { entry ->
+                    val lifeVm: LifeViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                LifeViewModel((lifeContext.applicationContext as PaysnapApp).container.lifeDao)
+                            }
+                        }
+                    )
+                    LifeDetailScreen(
+                        viewModel = lifeVm,
+                        recordId = entry.arguments?.getLong(NavRoutes.ARG_LIFE_RECORD_ID) ?: 0L,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(
+                    NavRoutes.LIFE_CREATE,
+                    arguments = listOf(navArgument(NavRoutes.ARG_LIFE_TEMPLATE_ID) {
+                        type = NavType.LongType; defaultValue = 0L
+                    })
+                ) { entry ->
+                    val lifeVm: LifeViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                LifeViewModel((lifeContext.applicationContext as PaysnapApp).container.lifeDao)
+                            }
+                        }
+                    )
+                    LifeCreateScreen(
+                        viewModel = lifeVm,
+                        templateId = entry.arguments?.getLong(NavRoutes.ARG_LIFE_TEMPLATE_ID) ?: 0L,
+                        onDone = { navController.popBackStack() }
                     )
                 }
                 composable(NavRoutes.CHARTS) { ChartsScreen(viewModel) }

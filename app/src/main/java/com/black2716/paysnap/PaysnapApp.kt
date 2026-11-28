@@ -37,6 +37,9 @@ import kotlinx.coroutines.launch
 class AppContainer(private val context: Context) {
     val database: AppDatabase = AppDatabase.build(context)
     val repository: AppRepository = AppRepository(database)
+
+    /** 生活模块的数据入口。与账目 repository 并列，两者互不依赖。 */
+    val lifeDao get() = database.lifeDao()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val settings = SettingsStore(context)
 

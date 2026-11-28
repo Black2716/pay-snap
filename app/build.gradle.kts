@@ -16,6 +16,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    // 生活模块的模板字段配置与记录值是变结构 JSON，需要强类型序列化。
+    // 选 kotlinx-serialization 而非 Gson：编译期生成、无反射、与 Kotlin 空安全一致。
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 val signingProperties = Properties().apply {
@@ -33,8 +36,8 @@ android {
         applicationId = "com.black2716.paysnap"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.0.11"
+        versionCode = 13
+        versionName = "1.1.0"
         resourceConfigurations += listOf("zh", "en")
     }
 
@@ -111,6 +114,11 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    // 生活模块：模板字段配置与记录值都是变结构 JSON。
+    // 选它而非 Gson：编译期生成序列化器、无反射、与 Kotlin 空安全一致，
+    // 且能配 ignoreUnknownKeys 让旧数据在新版本下仍可读。
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")

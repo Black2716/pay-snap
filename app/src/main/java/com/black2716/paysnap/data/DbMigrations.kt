@@ -45,6 +45,41 @@ object DbMigrations {
         }
     }
 
+    /**
+     * v2 → v3：新增生活模块的两张表。
+     *
+     * 纯新增、不动任何既有表，因此这是风险最低的一种迁移：
+     * 用户账本数据一个字节都不会被碰；万一新表出问题，卸载重装新版本即可回到原状。
+     *
+     * 索引与 Room 生成的 schema 必须逐字一致（列名、类型、NOT NULL、默认值），
+     * 否则 Room 会在启动时抛 "Migration didn't properly handle" 校验失败。
+     */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `life_templates` (" +
+                    "`id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, " +
+                    "`name` TEXT NOT NULL, " +
+                    "`category` TEXT NOT NULL, " +
+                    "`icon` TEXT NOT NULL, " +
+                    "`fieldsConfig` TEXT NOT NULL, " +
+                    "`builtIn` INTEGER NOT NULL, " +
+                    "`enabled` INTEGER NOT NULL, " +
+                    "`sortOrder` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `life_records` (" +
+                    "`id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, " +
+                    "`templateId` INTEGER NOT NULL, " +
+                    "`values` TEXT NOT NULL, " +
+                    "`occurredAt` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL)"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_life_records_templateId` ON `life_records` (`templateId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_life_records_occurredAt` ON `life_records` (`occurredAt`)")
+        }
+    }
+
     /** 依次执行的迁移列表，按 from→to 顺序排列。 */
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

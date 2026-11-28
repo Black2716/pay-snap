@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -166,6 +167,7 @@ fun QianBottomBar(
                     selectedRoute,
                     onSelect
                 )
+                BottomItem(NavRoutes.LIFE, "生活", Icons.Rounded.Spa, selectedRoute, onSelect)
                 BottomItem(NavRoutes.CHARTS, "图表", Icons.Rounded.PieChart, selectedRoute, onSelect)
                 Spacer(Modifier.weight(1f))
                 BottomItem(

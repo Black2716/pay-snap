@@ -20,8 +20,12 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
 @Database(
-    entities = [Book::class, Account::class, Category::class, Txn::class],
-    version = 2,
+    entities = [
+        Book::class, Account::class, Category::class, Txn::class,
+        // 生活模块：模板与记录。两张新表，与账目数据完全不交叉。
+        LifeTemplate::class, LifeRecord::class
+    ],
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -30,6 +34,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
     abstract fun categoryDao(): CategoryDao
     abstract fun txnDao(): TxnDao
+
+    /** 生活模块。与账目 DAO 并列，互不引用。 */
+    abstract fun lifeDao(): LifeDao
 
     companion object {
         /** 数据库文件名，导出/备份时会用到。 */

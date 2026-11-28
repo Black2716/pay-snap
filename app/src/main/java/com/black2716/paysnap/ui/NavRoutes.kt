@@ -35,6 +35,22 @@ object NavRoutes {
     /** 未识别通知诊断页，用于排查通知文案变体导致的漏记。 */
     const val DIAGNOSTICS = "diagnostics"
 
+    // ---------- 生活模块 ----------
+
+    /** 生活模块首页（底部导航第 2 项）。 */
+    const val LIFE = "life"
+
+    /** 生活记录详情：只传 id，页面自己查库装配。 */
+    const val LIFE_DETAIL = "life_detail?recordId={recordId}"
+    const val ARG_LIFE_RECORD_ID = "recordId"
+
+    /** 新建生活记录：按模板渲染表单。 */
+    const val LIFE_CREATE = "life_create?templateId={templateId}"
+    const val ARG_LIFE_TEMPLATE_ID = "templateId"
+
+    fun lifeDetail(recordId: Long): String = "life_detail?recordId=$recordId"
+    fun lifeCreate(templateId: Long): String = "life_create?templateId=$templateId"
+
     /** 记一笔 / 编辑流水：`record?txnId=-1` 表示新增。 */
     const val RECORD = "record?txnId={txnId}"
     const val ARG_TXN_ID = "txnId"
@@ -46,5 +62,5 @@ object NavRoutes {
     fun record(txnId: Long? = null): String = "record?txnId=${txnId ?: NEW_TXN_ID}"
 
     /** 底部导航（根级页面）集合，用于决定是否显示底栏与系统导航栏内边距。 */
-    val ROOT: Set<String> = setOf(HOME, CHARTS, ASSETS, PROFILE)
+    val ROOT: Set<String> = setOf(HOME, LIFE, CHARTS, ASSETS, PROFILE)
 }
